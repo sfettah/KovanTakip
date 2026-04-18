@@ -1,0 +1,2384 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Arı Kovanı Takip</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        :root { --font-sans: 'Inter', sans-serif; }
+        body { font-family: var(--font-sans); background-color: #f8fafc; -webkit-tap-highlight-color: transparent; }
+        .active-scale:active { transform: scale(0.95); }
+        .modal-overlay { background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); }
+        .slide-up { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #f59e0b; border-radius: 10px; border: 2px solid #f1f5f9; box-shadow: inset 0 0 5px rgba(0,0,0,0.1); }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #d97706; }
+        
+        /* Hide scrollbar in menu and other areas */
+        #side-menu::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar { display: none; }
+        #side-menu, .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="text-gray-900 overflow-x-hidden">
+    <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="sticky top-0 z-[60] bg-white/90 backdrop-blur-xl border-b border-gray-100 px-6 py-4 flex justify-between items-center shadow-sm">
+            <div class="flex items-center gap-4">
+                <button id="menu-toggle-btn" onclick="App.toggleMenu()" class="w-10 h-10 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-900 active-scale shadow-sm hover:bg-gray-100 transition-colors pointer-events-auto">
+                    <i data-lucide="menu" size="24"></i>
+                </button>
+                <h1 id="page-title" class="text-lg font-black text-gray-900 italic tracking-tighter uppercase whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">DASHBOARD</h1>
+            </div>
+            <div id="header-right" class="flex items-center gap-3">
+                <div id="weather-mini" class="flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-2xl text-blue-600 font-bold text-xs">
+                    <i data-lucide="cloud-sun" size="14"></i>
+                    <span id="mini-temp">--°</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Side Menu -->
+        <div id="side-menu-overlay" onclick="App.toggleMenu()" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60] hidden opacity-0 transition-opacity duration-300"></div>
+        <div id="side-menu" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-[70] -translate-x-full transition-transform duration-300 overflow-y-auto">
+            <div class="p-8 border-b border-gray-50">
+                <h2 class="text-2xl font-black text-amber-600 italic tracking-tighter">ARICI TAKİP</h2>
+                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">Profesyonel Yönetim</p>
+            </div>
+            <div class="p-4 space-y-1">
+                <button onclick="App.setActivePage('dashboard')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="dashboard">
+                    <i data-lucide="layout-dashboard"></i> Ana Sayfa
+                </button>
+                <button onclick="App.setActivePage('hives')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="hives">
+                    <i data-lucide="box"></i> Kovanlarım
+                </button>
+                <button onclick="App.setActivePage('hiveTracking')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="hiveTracking">
+                    <i data-lucide="clipboard-list"></i> Kovan Takip/Notlar
+                </button>
+                <button onclick="App.setActivePage('tasks')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="tasks">
+                    <i data-lucide="list-todo"></i> Yapılacaklar
+                </button>
+                <button onclick="App.setActivePage('history')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="history">
+                    <i data-lucide="history"></i> Geçmiş İşlemler
+                </button>
+                <button onclick="App.setActivePage('plans')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="plans">
+                    <i data-lucide="calendar"></i> Aylık Planlar
+                </button>
+                <button onclick="App.setActivePage('stock')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="stock">
+                    <i data-lucide="package"></i> Stok
+                </button>
+                <button onclick="App.setActivePage('expenses')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="expenses">
+                    <i data-lucide="wallet"></i> Gider Tablosu
+                </button>
+                <button onclick="App.setActivePage('notes')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="notes">
+                    <i data-lucide="notebook"></i> Genel Notlar
+                </button>
+                <button onclick="App.setActivePage('weather')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="weather">
+                    <i data-lucide="cloud-sun"></i> Hava Durumu
+                </button>
+                <button onclick="App.setActivePage('analysis')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="analysis">
+                    <i data-lucide="bar-chart-3"></i> Analiz
+                </button>
+                <button onclick="App.setActivePage('settings')" class="menu-item w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all active-scale" data-page="settings">
+                    <i data-lucide="settings"></i> Ayarlar
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main id="main-content" class="flex-1 overflow-y-auto p-6"></main>
+
+        <!-- Modal Container -->
+        <div id="modal-container"></div>
+        
+        <!-- Notifications -->
+        <div id="notification-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[200] w-full max-w-xs space-y-2 pointer-events-none"></div>
+    </div>
+
+    <script>
+        // --- Constants ---
+        const READY_ACTIONS = [
+            "Ana arı değiştirme", "Ana arı katma", "Ana arı kontrolü", "Bal Hasadı", "Birleştirme",
+            "Bölme tahtası ekleme", "Bölme yapma", "Çerçeve Ekle", "Dipliği değiştirme", "Eşitleme",
+            "Genel sağlık kontrolü", "İlaçlama Yap", "Izgara çıkarma", "Izgara takma", "Kat alma",
+            "Kat Ekle", "Kek Ver", "Kontrol Et", "Kovan dezenfeksiyonu", "Kovan temizliği",
+            "Kuluçka kontrolü", "Meme verildi", "Nakil", "Nosema kontrolü", "Oğul toplama",
+            "Polen hasadı", "Propolis toplama", "Su kabı kontrolü", "Şurup Ver", "Temel petek takma",
+            "Uçuş tahtası kontrolü", "Varroa kontrolü", "Varroa ilaçlama", "Yumurta/Larva Kontrolü"
+        ].sort((a, b) => a.localeCompare(b, 'tr'));
+
+        const TASK_CATEGORIES = ["Tümü", "Beslenme", "Sağlık", "Üretim", "Bakım", "Hasat"];
+        const STOCK_CATEGORIES = ["Tümü", "Ekipman", "Yem", "İlaç", "Diğer"];
+        const EXPENSE_CATEGORIES = ["Tümü", "Yem", "İlaç", "Ekipman", "Nakliye", "İşçilik", "Yakıt", "Diğer"];
+        const NOTE_CATEGORIES = ["Tümü", "Genel", "Fikir", "Hatırlatma", "Deney", "Gözlem", "Diğer"];
+        const HIVE_LABELS = ["Zayıf", "Güçlü", "Oğul", "Ana Yok", "Normal"];
+        const HIVE_LABEL_COLORS = {
+            "Zayıf": "bg-red-500",
+            "Güçlü": "bg-emerald-500",
+            "Oğul": "bg-amber-500",
+            "Ana Yok": "bg-purple-500",
+            "Normal": "bg-blue-500"
+        };
+
+        const ACTION_CATEGORY_MAP = {
+            "Şurup Ver": "Beslenme", "Kek Ver": "Beslenme", "Meme verildi": "Beslenme", "Su kabı kontrolü": "Beslenme",
+            "Varroa kontrolü": "Sağlık", "Varroa ilaçlama": "Sağlık", "Nosema kontrolü": "Sağlık", "Genel sağlık kontrolü": "Sağlık",
+            "Ana arı kontrolü": "Sağlık", "Ana arı katma": "Sağlık", "Ana arı değiştirme": "Sağlık", "Yumurta/Larva kontrolü": "Sağlık", "Kuluçka kontrolü": "Sağlık",
+            "Çerçeve Ekle": "Üretim", "Temel petek takma": "Üretim", "Kat Ekle": "Üretim", "Izgara takma": "Üretim",
+            "Bölme tahtası ekleme": "Üretim", "Bölme yapma": "Üretim", "Eşitleme": "Üretim", "Birleştirme": "Üretim", "Oğul toplama": "Üretim",
+            "Bal Hasadı": "Hasat", "Polen hasadı": "Hasat", "Propolis toplama": "Hasat", "Kat alma": "Hasat", "Izgara çıkarma": "Hasat",
+            "Kovan temizliği": "Bakım", "Kovan dezenfeksiyonu": "Bakım", "Dipliği değiştirme": "Bakım", "Uçuş tahtası kontrolü": "Bakım", "Nakil": "Bakım"
+        };
+        
+        const DEFAULT_PLANS = {
+            0: { month: "Ocak", theme: "Pasif Takip", items: ["Pasif takip", "İlk uçuş gözlemi", "Kek verme", "Yem kontrolü"] },
+            1: { month: "Şubat", theme: "Yetiştir, Geliştir, Şurup", items: ["Yetiştir", "Geliştir", "Şurup verme", "Ana arı kontrolü", "Genel kontrol"] },
+            2: { month: "Mart", theme: "Yetiştir, Geliştir, Şurup", items: ["Yetiştir", "Geliştir", "Şurup verme", "Çerçeve ekleme", "Eşitleme"] },
+            3: { month: "Nisan", theme: "Böl, Yetiştir, Geliştir, Eşitle", items: ["Böl", "Yetiştir", "Geliştir", "Eşitle", "Ana arı yenileme"] },
+            4: { month: "Mayıs", theme: "Yetiştir, Geliştir, Eşitle, Kat", items: ["Yetiştir", "Geliştir", "Eşitle", "Kat ekleme", "Oğul kontrolü"] },
+            5: { month: "Haziran", theme: "Geliştir, Kat, Izgara, NAKİL", items: ["1 Haziran: Ilık bölgeye nakil", "Geliştir", "Kat ekleme", "Izgara takma"] },
+            6: { month: "Temmuz", theme: "Kat, Düzen, Bal", items: ["Kat ekleme", "Düzen", "Bal kontrolü", "İlk hasat"] },
+            7: { month: "Ağustos", theme: "Bal", items: ["Bal hasadı", "Varroa kontrolü"] },
+            8: { month: "Eylül", theme: "Hasat, Varroa, NAKİL", items: ["1 Eylül: Sıcak bölgeye nakil", "Bal hasadı tamamlama", "Varroa ilaçlama", "Eşitleme"] },
+            9: { month: "Ekim", theme: "Varroa, Yem", items: ["Varroa kontrolü", "Kışlık şurup verme", "Kek verme"] },
+            10: { month: "Kasım", theme: "Hazırlık", items: ["Genel kontrol", "Yem kontrolü", "Kovan kontrolleri"] },
+            11: { month: "Aralık", theme: "Pasif Takip", items: ["Pasif takip", "Ekipman bakımı", "Yem kontrolü", "Gelecek sezon planlaması"] }
+        };
+
+        const DEFAULT_STOCK = [
+            { name: "Boş kovan", quantity: 10, unit: "adet", category: "Ekipman", minStock: 5 },
+            { name: "Şurup", quantity: 50, unit: "litre", category: "Yem", minStock: 20 },
+            { name: "Kek", quantity: 30, unit: "kg", category: "Yem", minStock: 10 },
+            { name: "Varroa ilacı", quantity: 5, unit: "paket", category: "İlaç", minStock: 2 }
+        ];
+
+        // --- App Object ---
+        const App = {
+            state: {
+                activePage: 'dashboard',
+                hives: [],
+                tasks: [],
+                stockItems: [],
+                expenses: [],
+                notes: [],
+                income: 0,
+                locations: [
+                    { id: 'winter', name: 'Yeniköy, Dörtyol, Hatay', lat: 36.84, lon: 36.23 },
+                    { id: 'summer', name: 'Dayıoluk, Sarız, Kayseri', lat: 38.72, lon: 35.48 }
+                ],
+                settings: {
+                    activeLocation: 'winter',
+                    hiveCount: 20,
+                    visibleWidgets: ['welcome', 'summary', 'status', 'weather', 'quick', 'expenses'],
+                    firstName: '',
+                    lastName: ''
+                },
+                weatherData: null,
+                monthlyPlans: [],
+                selectedHives: [],
+                searchQuery: '',
+                hiveLabelFilter: 'Tümü',
+                hiveActionFilter: 'Tümü', // Added
+                filterMenuVisible: false, // Added
+                taskTab: 'Aktif',
+                taskSearch: '',
+                expenseFilter: 'Tümü',
+                expenseCategory: 'Tümü',
+                expenseStatusFilter: 'Tümü',
+                expenseSearch: '',
+                expenseSort: 'date',
+                expenseSortDir: 'desc',
+                noteCategory: 'Tümü',
+                historyView: 'Tarih Bazlı',
+                selectedWeatherHourIdx: 0
+            },
+
+            init() {
+                this.loadData();
+                this.setActivePage('dashboard');
+                this.fetchWeather();
+                lucide.createIcons();
+                
+                // Selection Drag Finishers
+                window.addEventListener('mouseup', () => this.stopHiveSelection());
+                window.addEventListener('touchend', () => this.stopHiveSelection());
+                
+                // Periodic weather update
+                setInterval(() => this.fetchWeather(), 1000 * 60 * 30);
+            },
+
+            loadData() {
+                const saved = localStorage.getItem('beekeeping_app_data');
+                if (saved) {
+                    try {
+                        const parsed = JSON.parse(saved);
+                        this.state = { ...this.state, ...parsed };
+                    } catch (e) { console.error("Data load error", e); }
+                }
+
+                // Initializations
+                if (!this.state.expenses) this.state.expenses = [];
+                if (!this.state.notes) this.state.notes = [];
+                if (!this.state.income) this.state.income = 0;
+                
+                if (this.state.hives.length === 0) {
+                    for (let i = 1; i <= this.state.settings.hiveCount; i++) {
+                        this.state.hives.push({ id: i, no: i, labels: [], pendingTasks: [], history: [], notes: '', status: 'blue', lastAction: 'Yok', lastActionDate: '-' });
+                    }
+                } else {
+                    // Ensure existing hives have necessary fields
+                    this.state.hives.forEach(h => {
+                        if (!h.no) h.no = h.id;
+                        if (!h.labels) h.labels = [];
+                        if (!h.history) h.history = [];
+                        if (!h.status) h.status = 'blue';
+                        if (!h.lastAction) h.lastAction = 'Yok';
+                        if (!h.lastActionDate) h.lastActionDate = '-';
+                    });
+                }
+
+                if (this.state.monthlyPlans.length === 0) {
+                    this.state.monthlyPlans = Object.values(DEFAULT_PLANS).map(p => ({
+                        ...p, items: p.items.map(text => ({ text, completed: false }))
+                    }));
+                }
+                if (this.state.stockItems.length === 0) {
+                    this.state.stockItems = [...DEFAULT_STOCK];
+                }
+            },
+
+            saveData() {
+                localStorage.setItem('beekeeping_app_data', JSON.stringify(this.state));
+            },
+
+            setActivePage(page) {
+                this.state.activePage = page;
+                const menu = document.getElementById('side-menu');
+                const overlay = document.getElementById('side-menu-overlay');
+                if (menu && !menu.classList.contains('-translate-x-full')) {
+                    this.toggleMenu();
+                }
+                
+                // Ensure no stray modals or fixed elements are blocking the UI
+                const modals = document.querySelectorAll('.fixed.inset-0.z-\\[100\\]');
+                modals.forEach(m => m.remove());
+                
+                // Update Header Right Content
+                const headerRight = document.getElementById('header-right');
+                if (headerRight) {
+                    if (page === 'hives') {
+                        headerRight.innerHTML = `
+                            <button onclick="App.openBulkTagModal()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-black text-[10px] shadow-lg shadow-amber-500/20 active-scale flex items-center gap-2 transition-all">
+                                <i data-lucide="tag" size="14"></i> ETİKETLE
+                            </button>
+                        `;
+                    } else if (page === 'hiveTracking') {
+                        headerRight.innerHTML = `
+                            <button onclick="App.setActivePage('hives')" class="w-10 h-10 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-500 active-scale shadow-sm hover:bg-gray-100 transition-all">
+                                <i data-lucide="arrow-left" size="20"></i>
+                            </button>
+                        `;
+                    } else {
+                        const temp = this.state.weatherData ? Math.round(this.state.weatherData.current.temp) + '°' : '--°';
+                        headerRight.innerHTML = `
+                            <div id="weather-mini" onclick="App.setActivePage('weather')" class="flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-2xl text-blue-600 font-bold text-xs cursor-pointer active-scale">
+                                <i data-lucide="cloud-sun" size="14"></i>
+                                <span id="mini-temp">${temp}</span>
+                            </div>
+                        `;
+                    }
+                }
+                
+                this.updateUI();
+                window.scrollTo(0, 0);
+                setTimeout(() => lucide.createIcons(), 50);
+            },
+
+            toggleMenu() {
+                const menu = document.getElementById('side-menu');
+                const overlay = document.getElementById('side-menu-overlay');
+                if (!menu || !overlay) return;
+
+                const isOpen = !menu.classList.contains('-translate-x-full');
+                if (isOpen) {
+                    menu.classList.add('-translate-x-full');
+                    overlay.classList.add('opacity-0');
+                    setTimeout(() => overlay.classList.add('hidden'), 300);
+                } else {
+                    overlay.classList.remove('hidden');
+                    setTimeout(() => {
+                        menu.classList.remove('-translate-x-full');
+                        overlay.classList.remove('opacity-0');
+                    }, 10);
+                }
+            },
+
+            updateUI() {
+                const container = document.getElementById('main-content');
+                const title = document.getElementById('page-title');
+                
+                // Update Menu Items
+                document.querySelectorAll('.menu-item').forEach(el => {
+                    const isActive = el.dataset.page === this.state.activePage;
+                    el.classList.toggle('bg-amber-50', isActive);
+                    el.classList.toggle('text-amber-600', isActive);
+                    el.classList.toggle('text-gray-500', !isActive);
+                });
+
+                // Set scrollbar style only for hives page
+                if (this.state.activePage === 'hives') {
+                    container.classList.add('custom-scrollbar');
+                } else {
+                    container.classList.remove('custom-scrollbar');
+                }
+
+                // Render Page
+                switch(this.state.activePage) {
+                    case 'dashboard': title.innerText = 'DASHBOARD'; this.renderDashboard(container); break;
+                    case 'hives': title.innerText = 'KOVANLAR'; this.renderHives(container); break;
+                    case 'tasks': title.innerText = 'YAPILACAKLAR'; this.renderTasks(container); break;
+                    case 'history': title.innerText = 'GEÇMİŞ İŞLEMLER'; this.renderHistory(container); break;
+                    case 'plans': title.innerText = 'AYLIK PLANLAR'; this.renderPlans(container); break;
+                    case 'stock': title.innerText = 'STOK YÖNETİMİ'; this.renderStock(container); break;
+                    case 'expenses': title.innerText = 'GİDER TABLOSU'; this.renderExpenses(container); break;
+                    case 'notes': title.innerText = 'NOTLAR'; this.renderNotes(container); break;
+                    case 'weather': title.innerText = 'HAVA DURUMU'; this.renderWeather(container); break;
+                    case 'analysis': title.innerText = 'ANALİZ'; this.renderAnalysis(container); break;
+                    case 'settings': title.innerText = 'AYARLAR'; this.renderSettings(container); break;
+                    case 'hiveTracking': title.innerText = 'KOVAN TAKİP'; this.renderHiveTracking(container); break;
+                }
+
+                lucide.createIcons();
+            },
+
+            // --- Dashboard ---
+            renderDashboard(container) {
+                const now = new Date();
+                const dateStr = now.toLocaleDateString('tr-TR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                const currentPlan = this.state.monthlyPlans[now.getMonth()] || { month: 'Bilinmiyor', theme: 'Plan Yok', items: [] };
+                
+                const stats = {
+                    total: this.state.hives.length,
+                    todayTasks: this.state.tasks.filter(t => t.date === now.toISOString().split('T')[0]).length,
+                    delayed: this.state.tasks.filter(t => t.status === 'Aktif' && new Date(t.date) < now).length,
+                    criticalStock: this.state.stockItems.filter(s => s.quantity <= s.minStock).length,
+                    monthProgress: currentPlan.items.length > 0 ? Math.round((currentPlan.items.filter(i => i.completed).length / currentPlan.items.length) * 100) : 0
+                };
+
+                let html = `<div class="space-y-6 pb-6 animate-fade-in">`;
+
+                // Welcome
+                const greeting = (this.state.settings.firstName && this.state.settings.lastName) 
+                    ? `Merhaba ${this.state.settings.firstName} ${this.state.settings.lastName}`
+                    : 'Merhaba Arıcı!';
+                
+                html += `
+                    <div class="bg-gradient-to-br from-amber-500 to-amber-600 p-6 rounded-[2.5rem] text-white shadow-xl shadow-amber-200 relative overflow-hidden">
+                        <i data-lucide="sun" class="absolute -right-4 -top-4 w-32 h-32 opacity-10 rotate-12"></i>
+                        <p class="text-amber-100 font-medium text-sm mb-1">${dateStr}</p>
+                        <h2 class="text-2xl font-black mb-4">${greeting}</h2>
+                        <div onclick="App.showMonthPlanPopup(${now.getMonth()})" class="flex items-center gap-2 bg-white/20 backdrop-blur-md p-3 rounded-2xl active-scale">
+                            <i data-lucide="calendar" class="w-5 h-5"></i>
+                            <div class="text-xs">
+                                <p class="font-bold">${currentPlan.month} Teması</p>
+                                <p class="opacity-80">${currentPlan.theme}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                // Stats
+                html += `
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-white p-4 rounded-3xl shadow-sm border border-gray-100 flex flex-col items-center text-center gap-2">
+                            <div class="w-10 h-10 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center"><i data-lucide="box"></i></div>
+                            <div><p class="text-2xl font-black text-gray-900">${stats.total}</p><p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Kovan</p></div>
+                        </div>
+                        <div class="bg-white p-4 rounded-3xl shadow-sm border border-gray-100 flex flex-col items-center text-center gap-2">
+                            <div class="w-10 h-10 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center"><i data-lucide="check-square"></i></div>
+                            <div><p class="text-2xl font-black text-gray-900">${stats.todayTasks}</p><p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Bugün</p></div>
+                        </div>
+                    </div>
+                `;
+
+                // Weather Mini
+                if (this.state.weatherData) {
+                    const w = this.state.weatherData.current;
+                    html += `
+                        <div onclick="App.setActivePage('weather')" class="bg-white p-6 rounded-[2rem] shadow-sm border border-gray-100 flex items-center justify-between active-scale">
+                            <div class="flex items-center gap-4">
+                                <div class="w-14 h-14 bg-blue-50 text-blue-500 rounded-3xl flex items-center justify-center"><i data-lucide="cloud-sun" class="w-8 h-8"></i></div>
+                                <div><p class="text-3xl font-black text-gray-900">${Math.round(w.temp)}°</p><p class="text-xs font-bold text-gray-400 uppercase">Hava Durumu</p></div>
+                            </div>
+                            <div class="text-right"><p class="text-xs font-black text-gray-700">${w.condition}</p><p class="text-[10px] font-bold text-gray-400 uppercase">Nem: %${w.humidity}</p></div>
+                        </div>
+                    `;
+                }
+
+                // Expense Widget
+                const thisMonthExpenses = this.state.expenses.filter(e => e.date.startsWith(now.toISOString().slice(0, 7)));
+                const totalThisMonth = thisMonthExpenses.reduce((sum, e) => sum + Number(e.amount || e.total || 0), 0);
+                const lastMonthStr = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 7);
+                const totalLastMonth = this.state.expenses.filter(e => e.date.startsWith(lastMonthStr)).reduce((sum, e) => sum + Number(e.amount || e.total || 0), 0);
+                const expChange = totalLastMonth === 0 ? 0 : Math.round(((totalThisMonth - totalLastMonth) / totalLastMonth) * 100);
+                
+                html += `
+                    <div onclick="App.setActivePage('expenses')" class="bg-[#141414] p-6 rounded-[2rem] shadow-xl border border-white/5 space-y-4 active-scale group relative overflow-hidden text-white">
+                        <i data-lucide="wallet" class="absolute -right-2 -bottom-2 w-20 h-20 opacity-5 -rotate-12 group-hover:rotate-0 transition-transform duration-500"></i>
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Aylık Finansal Özet</h3>
+                            <span class="text-[10px] font-black px-2 py-1 ${expChange <= 0 ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'} rounded-lg">
+                                ${expChange > 0 ? '+' : ''}${expChange}%
+                            </span>
+                        </div>
+                        <div class="flex items-end gap-2 px-1">
+                            <p class="text-4xl font-black font-mono tracking-tighter text-amber-500">${totalThisMonth.toLocaleString('tr-TR')}</p>
+                            <p class="text-[10px] font-bold text-gray-500 mb-1.5 uppercase font-sans tracking-tight">Bu Ay (TL)</p>
+                        </div>
+                    </div>
+                `;
+
+                html += `</div>`;
+                container.innerHTML = html;
+            },
+
+            // --- Hives ---
+            renderHives(container) {
+                const filteredHives = this.state.hives.filter(hive => {
+                    const matchesSearch = !this.state.searchQuery || hive.id.toString().includes(this.state.searchQuery);
+                    const matchesLabel = this.state.hiveLabelFilter === 'Tümü' || (hive.labels || []).includes(this.state.hiveLabelFilter);
+                    const matchesAction = this.state.hiveActionFilter === 'Tümü' || hive.lastAction === this.state.hiveActionFilter;
+                    return matchesSearch && matchesLabel && matchesAction;
+                });
+
+                let html = `
+                    <div class="space-y-4 pb-6 px-1">
+                        <div class="space-y-3">
+                            <div class="flex gap-2">
+                                <div class="relative w-32">
+                                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size="14"></i>
+                                    <input type="text" oninput="App.state.searchQuery = this.value; App.updateUI()" value="${this.state.searchQuery}" placeholder="Ara..." class="w-full pl-9 pr-3 py-4 bg-white border border-gray-100 rounded-2xl shadow-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 font-bold text-xs">
+                                </div>
+                                <button onclick="App.toggleAllHivesVisible()" class="flex-1 bg-white border border-gray-100 rounded-2xl flex items-center justify-center gap-2 text-[10px] font-black text-gray-500 shadow-sm active-scale uppercase tracking-tight">
+                                    <i data-lucide="${this.state.selectedHives.length === filteredHives.length ? 'check-square' : 'square'}" size="14"></i>
+                                    TÜMÜNÜ SEÇ
+                                </button>
+                                <button onclick="App.toggleFilterDrawer()" class="w-14 bg-white border border-gray-100 rounded-2xl flex items-center justify-center text-gray-400 shadow-sm active-scale">
+                                    <i data-lucide="sliders" size="20"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-4 gap-3 select-none" ontouchmove="App.handleHiveTouchMove(event)">
+                            ${filteredHives.map(hive => {
+                                const isSelected = this.state.selectedHives.includes(hive.id);
+                                return `
+                                    <button 
+                                        data-hive-id="${hive.id}"
+                                        onmousedown="App.startHiveSelection(${hive.id}, event)"
+                                        onmouseenter="App.handleHiveEnter(${hive.id})"
+                                        ontouchstart="App.startHiveSelection(${hive.id}, event)"
+                                        ondblclick="App.openHiveDetail(${hive.id})" 
+                                        class="hive-card aspect-square rounded-2xl flex flex-col items-center justify-center transition-all active-scale relative border-2 ${isSelected ? 'border-amber-500 bg-amber-50 shadow-inner' : 'border-gray-100 bg-white'} shadow-sm">
+                                        <span class="text-xl font-black ${isSelected ? 'text-amber-600' : 'text-gray-900'}">${hive.id}</span>
+                                        <div class="flex gap-0.5 mt-1 pointer-events-none">
+                                            ${(hive.labels || []).map(l => `<div class="w-1.5 h-1.5 rounded-full ${HIVE_LABEL_COLORS[l] || 'bg-gray-300'}"></div>`).join('')}
+                                        </div>
+                                        ${hive.lastAction ? `
+                                            <div class="absolute -top-1 -right-1 bg-green-500 w-3 h-3 rounded-full border-2 border-white pointer-events-none"></div>
+                                        ` : ''}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+
+                if (this.state.selectedHives.length > 0) {
+                    html += `
+                        <div class="fixed bottom-6 left-0 right-0 p-4 z-40">
+                            <div class="max-w-md mx-auto bg-white rounded-3xl shadow-2xl border border-gray-100 p-4 flex items-center justify-between slide-up">
+                                <p class="font-black text-sm text-gray-900">${this.state.selectedHives.length} Seçili</p>
+                                <div class="flex gap-2">
+                                    <button onclick="App.clearSelection()" class="px-4 py-2 text-xs font-bold text-gray-400">İptal</button>
+                                    <button onclick="App.openBulkActionModal()" class="px-6 py-2 bg-amber-600 text-white rounded-xl text-xs font-black shadow-lg shadow-amber-600/20 active-scale">İŞLEM YAP</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                container.innerHTML = html;
+            },
+
+            toggleFilterDrawer() {
+                const existing = document.getElementById('filter-drawer-overlay');
+                if (existing) {
+                    existing.classList.remove('opacity-100');
+                    document.getElementById('filter-drawer').classList.add('translate-x-full');
+                    setTimeout(() => existing.remove(), 300);
+                    return;
+                }
+
+                const drawer = document.createElement('div');
+                drawer.id = 'filter-drawer-overlay';
+                drawer.className = 'fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm opacity-0 transition-opacity duration-300 pointer-events-auto';
+                drawer.onclick = (e) => { if(e.target === drawer) App.toggleFilterDrawer(); };
+                
+                drawer.innerHTML = `
+                    <div id="filter-drawer" class="absolute top-0 right-0 bottom-0 w-80 bg-white shadow-2xl translate-x-full transition-transform duration-300 p-8 flex flex-col gap-8 overflow-y-auto">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h2 class="text-2xl font-black italic tracking-tighter text-amber-600">FİLTRELE</h2>
+                                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">Görünümü Özelleştir</p>
+                            </div>
+                            <button onclick="App.toggleFilterDrawer()" class="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center text-gray-400 hover:bg-gray-100 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
+                        </div>
+
+                        <div class="space-y-8 flex-1">
+                            <div class="space-y-4">
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Kovan Etiketleri</label>
+                                <div class="space-y-1">
+                                    <button onclick="App.state.hiveLabelFilter = 'Tümü'; App.updateUI(); App.toggleFilterDrawer()" class="w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all ${this.state.hiveLabelFilter === 'Tümü' ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20' : 'text-gray-500 hover:bg-gray-50'}">
+                                        <i data-lucide="layout-grid" class="w-5 h-5"></i> TÜMÜ
+                                    </button>
+                                    ${HIVE_LABELS.map(lab => `
+                                        <button onclick="App.state.hiveLabelFilter = '${lab}'; App.updateUI(); App.toggleFilterDrawer()" class="w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all ${this.state.hiveLabelFilter === lab ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20' : 'text-gray-500 hover:bg-gray-50'}">
+                                            <div class="w-5 h-5 rounded-full ${HIVE_LABEL_COLORS[lab]} border-2 border-white/20"></div>
+                                            ${lab}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <div class="space-y-4">
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Yürütülen İşlemler</label>
+                                <div class="space-y-1">
+                                    <button onclick="App.state.hiveActionFilter = 'Tümü'; App.updateUI(); App.toggleFilterDrawer()" class="w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all ${this.state.hiveActionFilter === 'Tümü' ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20' : 'text-gray-500 hover:bg-gray-50'}">
+                                        <i data-lucide="activity" class="w-5 h-5"></i> TÜMÜ
+                                    </button>
+                                    ${[...new Set(this.state.hives.map(h => h.lastAction).filter(Boolean))].map(act => `
+                                        <button onclick="App.state.hiveActionFilter = '${act}'; App.updateUI(); App.toggleFilterDrawer()" class="w-full flex items-center gap-4 p-4 rounded-2xl font-black text-sm transition-all ${this.state.hiveActionFilter === act ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20' : 'text-gray-500 hover:bg-gray-50'}">
+                                            <i data-lucide="zap" class="w-5 h-5"></i> ${act}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="pt-6 border-t border-gray-100 flex flex-col gap-3">
+                            <button onclick="App.state.hiveLabelFilter='Tümü'; App.state.hiveActionFilter='Tümü'; App.updateUI(); App.toggleFilterDrawer()" class="w-full py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50 rounded-2xl active-scale">VARSAYILAN AYARLAR</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(drawer);
+                setTimeout(() => {
+                    drawer.classList.add('opacity-100');
+                    document.getElementById('filter-drawer').classList.remove('translate-x-full');
+                    lucide.createIcons();
+                }, 10);
+            },
+
+            // --- Tasks ---
+            renderTasks(container) {
+                const filtered = this.state.tasks.filter(t => {
+                    const matchesTab = (t.status || 'Aktif') === this.state.taskTab;
+                    const matchesSearch = !this.state.taskSearch || t.title.toLowerCase().includes(this.state.taskSearch.toLowerCase());
+                    return matchesTab && matchesSearch;
+                });
+                
+                let html = `
+                    <div class="space-y-6 pb-6">
+                        <div class="space-y-4">
+                            <div class="flex bg-gray-100 p-1 rounded-2xl">
+                                <button onclick="App.setTaskTab('Aktif')" class="flex-1 py-3 rounded-xl font-black text-xs transition-all ${this.state.taskTab === 'Aktif' ? 'bg-white text-amber-600 shadow-sm' : 'text-gray-400'}">AKTİF</button>
+                                <button onclick="App.setTaskTab('Tamam')" class="flex-1 py-3 rounded-xl font-black text-xs transition-all ${this.state.taskTab === 'Tamam' ? 'bg-white text-emerald-600 shadow-sm' : 'text-gray-400'}">TAMAMLANAN</button>
+                            </div>
+                            <div class="relative">
+                                <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                                <input type="text" list="task-search-list" oninput="App.state.taskSearch = this.value; App.updateUI()" value="${this.state.taskSearch || ''}" placeholder="Görev ara..." class="w-full pl-12 pr-4 py-4 bg-white border border-gray-100 rounded-2xl shadow-sm focus:outline-none font-bold text-sm">
+                                <datalist id="task-search-list">
+                                    ${READY_ACTIONS.map(a => `<option value="${a}">`).join('')}
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            ${filtered.length === 0 ? '<p class="text-center py-10 text-gray-400 font-bold">Görev bulunamadı.</p>' : ''}
+                            ${filtered.map(task => `
+                                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-gray-100 flex items-center justify-between">
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center"><i data-lucide="check-circle"></i></div>
+                                        <div>
+                                            <p class="font-black text-gray-900">${task.title}</p>
+                                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">${task.date} • ${task.hives || 'Tümü'}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        ${this.state.taskTab === 'Aktif' ? `
+                                            <button onclick="App.completeTask('${task.id}')" class="w-9 h-9 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center active-scale"><i data-lucide="check" size="18"></i></button>
+                                            <button onclick="App.editTask('${task.id}')" class="w-9 h-9 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center active-scale"><i data-lucide="edit-2" size="18"></i></button>
+                                        ` : ''}
+                                        <button onclick="App.deleteTask('${task.id}')" class="w-9 h-9 bg-red-50 text-red-600 rounded-xl flex items-center justify-center active-scale"><i data-lucide="trash-2" size="18"></i></button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <button onclick="App.openNewTaskModal()" class="fixed bottom-10 right-6 w-14 h-14 bg-amber-600 text-white rounded-2xl flex items-center justify-center shadow-2xl shadow-amber-600/40 active-scale z-40">
+                            <i data-lucide="plus" size="28"></i>
+                        </button>
+                    </div>
+                `;
+                container.innerHTML = html;
+            },
+
+            // --- Stock ---
+            renderStock(container) {
+                let html = `
+                    <div class="space-y-6 pb-6">
+                        <div class="grid grid-cols-2 gap-4">
+                            ${this.state.stockItems.map(item => `
+                                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-gray-100 space-y-3">
+                                    <div class="flex justify-between items-start">
+                                        <div class="w-10 h-10 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center"><i data-lucide="package" size="18"></i></div>
+                                        <span class="text-[10px] font-black px-2 py-1 bg-gray-50 text-gray-400 rounded-lg uppercase">${item.category}</span>
+                                    </div>
+                                    <div>
+                                        <p class="font-black text-gray-900">${item.name}</p>
+                                        <p class="text-2xl font-black text-blue-600">${item.quantity} <span class="text-xs text-gray-400">${item.unit}</span></p>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button onclick="App.updateStock('${item.name}', -1)" class="flex-1 py-2 bg-gray-50 text-gray-600 rounded-xl active-scale font-black">-</button>
+                                        <button onclick="App.updateStock('${item.name}', 1)" class="flex-1 py-2 bg-gray-50 text-gray-600 rounded-xl active-scale font-black">+</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <button onclick="App.openNewStockModal()" class="w-full py-4 bg-white border-2 border-dashed border-gray-200 text-gray-400 font-black rounded-3xl active-scale">YENİ STOK EKLE</button>
+                    </div>
+                `;
+                container.innerHTML = html;
+            },
+
+            // --- Weather ---
+            renderWeather(container) {
+                if (!this.state.weatherData) {
+                    container.innerHTML = '<div class="flex flex-col items-center justify-center py-20 gap-4"><i data-lucide="refresh-cw" class="animate-spin text-blue-500" size="40"></i><p class="font-bold text-gray-400">Hava durumu yükleniyor...</p></div>';
+                    return;
+                }
+                const w = this.state.weatherData;
+                const activeLoc = this.state.locations.find(l => l.id === this.state.settings.activeLocation) || this.state.locations[0];
+                const now = new Date();
+                const dateStr = now.toLocaleDateString('tr-TR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+                // Find current hour index if not set
+                if (this.state.selectedWeatherHourIdx === 0 && w.hourly) {
+                    const currentHour = now.getHours();
+                    const todayDate = now.toISOString().split('T')[0];
+                    const idx = w.hourly.findIndex(h => h.time.startsWith(todayDate) && parseInt(h.time.split('T')[1].split(':')[0]) === currentHour);
+                    if (idx !== -1) this.state.selectedWeatherHourIdx = idx;
+                }
+
+                const selectedHour = w.hourly ? w.hourly[this.state.selectedWeatherHourIdx] : w.current;
+                const displayHourStr = selectedHour.time ? selectedHour.time.split('T')[1].slice(0,5) : 'Şu An';
+
+                let html = `
+                    <div class="space-y-6 pb-6 animate-fade-in">
+                        <p class="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] text-center">${dateStr}</p>
+                        
+                        <div class="bg-gradient-to-br from-blue-500 to-blue-700 p-8 rounded-[3rem] text-white shadow-xl shadow-blue-200 text-center space-y-4 relative overflow-hidden">
+                            <i data-lucide="sun" class="absolute -right-4 -top-4 w-32 h-32 opacity-10 rotate-12"></i>
+                            <p class="text-blue-100 font-bold text-xs uppercase tracking-widest">${activeLoc.name} (${displayHourStr})</p>
+                            <div class="flex flex-col items-center">
+                                <i data-lucide="${this.getWeatherIcon(selectedHour.condition)}" size="64" class="mb-2"></i>
+                                <h2 class="text-6xl font-black">${Math.round(selectedHour.temp)}°</h2>
+                                <p class="text-lg font-bold opacity-90">${selectedHour.condition}</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4 pt-4 border-t border-white/10">
+                                <div><p class="text-[10px] font-black opacity-60 uppercase tracking-widest">Nem</p><p class="font-black text-xl">%${selectedHour.humidity}</p></div>
+                                <div><p class="text-[10px] font-black opacity-60 uppercase tracking-widest">Rüzgar</p><p class="font-black text-xl">${Math.round(selectedHour.wind || w.current.wind)} k/s</p></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4 pt-4 border-t border-white/10">
+                                <div><p class="text-[10px] font-black opacity-60 uppercase tracking-widest">Yağış İhtimali</p><p class="font-black text-xl">%${selectedHour.precipProb || 0}</p></div>
+                                <div><p class="text-[10px] font-black opacity-60 uppercase tracking-widest">Yağış Miktarı</p><p class="font-black text-xl">${(selectedHour.precipAmount || 0).toFixed(1)} mm</p></div>
+                            </div>
+                        </div>
+
+                        <!-- Hourly Forecast Swiper Style -->
+                        <div class="space-y-3">
+                            <h3 class="text-xs font-black text-gray-400 uppercase tracking-widest px-2">Bugün Saatlik</h3>
+                            <div class="flex gap-3 overflow-x-auto pb-4 no-scrollbar px-1">
+                                ${w.hourly.filter(h => h.time.startsWith(now.toISOString().split('T')[0])).map((h, i) => {
+                                    const hourIdx = w.hourly.indexOf(h);
+                                    const isActive = this.state.selectedWeatherHourIdx === hourIdx;
+                                    return `
+                                        <button onclick="App.state.selectedWeatherHourIdx = ${hourIdx}; App.updateUI()" class="flex-shrink-0 w-16 p-4 rounded-2xl flex flex-col items-center gap-2 transition-all active-scale ${isActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'bg-white text-gray-700 shadow-sm border border-gray-100'}">
+                                            <span class="text-[10px] font-black uppercase">${h.time.split('T')[1].slice(0,5)}</span>
+                                            <i data-lucide="${this.getWeatherIcon(h.condition)}" size="20"></i>
+                                            <span class="text-xs font-black">${Math.round(h.temp)}°</span>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            <h3 class="text-xs font-black text-gray-400 uppercase tracking-widest px-2">Haftalık Tahmin</h3>
+                            ${w.daily.map(day => `
+                                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-gray-100 flex items-center justify-between active-scale">
+                                    <div class="w-12 font-black text-gray-900">${day.date}</div>
+                                    <div class="flex flex-col items-center gap-1 flex-1 px-4 text-center">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="${this.getWeatherIcon(day.condition)}" size="14" class="text-blue-400"></i>
+                                            <span class="text-xs font-bold text-gray-700">${day.condition}</span>
+                                        </div>
+                                        <p class="text-[9px] font-bold text-blue-500">%${day.precipProb}% Yağış / ${day.precipAmount}mm</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="font-black text-gray-900">${Math.round(day.maxTemp)}°</p>
+                                        <p class="text-[10px] font-bold text-gray-400">${Math.round(day.minTemp)}°</p>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                container.innerHTML = html;
+                lucide.createIcons();
+            },
+
+            getWeatherIcon(condition) {
+                const map = {
+                    "Açık": "sun",
+                    "Az Bulutlu": "cloud-sun",
+                    "Parçalı Bulutlu": "cloud-sun",
+                    "Bulutlu": "cloud",
+                    "Sisli": "cloud-fog",
+                    "Kırağı": "snowflake",
+                    "Hafif Çisenti": "cloud-drizzle",
+                    "Hafif Yağmur": "cloud-rain",
+                    "Yağmur": "cloud-rain",
+                    "Hafif Kar": "cloud-snow",
+                    "Fırtına": "cloud-lightning"
+                };
+                return map[condition] || "cloud";
+            },
+
+            // --- Analysis ---
+            renderAnalysis(container) {
+                const totalExpenses = this.state.expenses.reduce((sum, e) => sum + (e.total || e.amount || 0), 0);
+                const costPerHive = this.state.hives.length > 0 ? Math.round(totalExpenses / this.state.hives.length) : 0;
+                
+                let html = `
+                    <div class="space-y-6 pb-6">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-gray-100">
+                                <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Yıllık Gider</p>
+                                <p class="text-xl font-black text-gray-900">${totalExpenses.toLocaleString('tr-TR')} TL</p>
+                            </div>
+                            <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-gray-100">
+                                <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Kovan Başı Maliyet</p>
+                                <p class="text-xl font-black text-gray-900">${costPerHive.toLocaleString('tr-TR')} TL</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-6">
+                            <h3 class="text-sm font-black text-gray-400 uppercase tracking-widest">Kovan Dağılımı (Etiketler)</h3>
+                            <div class="h-64 relative">
+                                <canvas id="labelChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-6">
+                            <div class="flex justify-between items-center">
+                                <h3 class="text-sm font-black text-gray-400 uppercase tracking-widest">Gelir / Gider</h3>
+                                <button onclick="App.promptIncome()" class="text-[10px] font-black text-blue-600 uppercase">Gelir Gir</button>
+                            </div>
+                            <div class="h-64 relative">
+                                <canvas id="incomeExpenseChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-6">
+                            <h3 class="text-sm font-black text-gray-400 uppercase tracking-widest">Kovan Sağlık Dağılımı</h3>
+                            <div class="h-64 relative">
+                                <canvas id="statusChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-6">
+                            <h3 class="text-sm font-black text-gray-400 uppercase tracking-widest">Yıllık Plan İlerlemesi</h3>
+                            <div class="h-64 relative">
+                                <canvas id="planChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML = html;
+                this.initCharts();
+            },
+
+            promptIncome() {
+                const val = prompt("Toplam gelirinizi giriniz (TL):", this.state.income || 0);
+                if (val !== null) {
+                    this.state.income = parseFloat(val) || 0;
+                    this.saveData();
+                    this.updateUI();
+                }
+            },
+
+            // --- Expenses ---
+            renderExpenses(container) {
+                const now = new Date();
+                const thisMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                
+                // Filters & Sorting
+                const filtered = this.state.expenses.filter(e => {
+                    const matchesCategory = this.state.expenseCategory === 'Tümü' || e.category === this.state.expenseCategory;
+                    const matchesStatus = !this.state.expenseStatusFilter || this.state.expenseStatusFilter === 'Tümü' || e.status === this.state.expenseStatusFilter;
+                    const matchesSearch = !this.state.expenseSearch || (e.item || e.description || '').toLowerCase().includes(this.state.expenseSearch.toLowerCase());
+                    
+                    let matchesDate = true;
+                    if (this.state.expenseFilter === 'Bu Ay') {
+                        matchesDate = e.date.startsWith(thisMonthStr);
+                    } else if (this.state.expenseFilter === 'Geçen Ay') {
+                        const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                        const lastMonthStr = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, '0')}`;
+                        matchesDate = e.date.startsWith(lastMonthStr);
+                    }
+                    
+                    return matchesCategory && matchesStatus && matchesSearch && matchesDate;
+                }).sort((a, b) => {
+                    const sortKey = this.state.expenseSort || 'date';
+                    const sortDir = this.state.expenseSortDir || 'desc';
+                    
+                    let valA, valB;
+                    if (sortKey === 'total') {
+                        valA = Number(a.total || 0);
+                        valB = Number(b.total || 0);
+                    } else {
+                        valA = new Date(a.date).getTime();
+                        valB = new Date(b.date).getTime();
+                    }
+                    
+                    return sortDir === 'asc' ? valA - valB : valB - valA;
+                });
+
+                // Monthly Statistics
+                const currentMonthExpenses = this.state.expenses.filter(e => e.date.startsWith(thisMonthStr));
+                const totalMonth = currentMonthExpenses.reduce((sum, e) => sum + Number(e.total || e.amount || 0), 0);
+                const paidMonth = currentMonthExpenses.filter(e => e.status === 'Ödendi').reduce((sum, e) => sum + Number(e.total || e.amount || 0), 0);
+                const unpaidMonth = currentMonthExpenses.filter(e => e.status === 'Ödenmedi').reduce((sum, e) => sum + Number(e.total || e.amount || 0), 0);
+
+                let html = `
+                    <div class="space-y-8 pb-32 animate-fade-in px-2">
+                        <!-- Modern Soft Summary Panel -->
+                        <div class="bg-gradient-to-br from-white to-gray-50 p-8 rounded-[2.5rem] shadow-xl shadow-black/5 border border-white relative overflow-hidden">
+                            <div class="flex flex-col sm:flex-row justify-between items-start gap-4 mb-8">
+                                <div>
+                                    <h2 class="text-2xl font-black text-gray-900 tracking-tight">Finansal Durum</h2>
+                                    <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">${now.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })} Özeti</p>
+                                </div>
+                                <div class="px-4 py-2 bg-amber-50 text-amber-700 rounded-2xl border border-amber-100 italic font-black text-[10px] tracking-widest uppercase">
+                                    Harcama Takibi
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div class="p-6 bg-white rounded-3xl shadow-sm border border-gray-100 group transition-all hover:border-amber-200">
+                                    <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Toplam Gider</p>
+                                    <p class="text-3xl font-black text-gray-900 font-mono tracking-tighter">${totalMonth.toLocaleString('tr-TR')} <span class="text-xs font-sans text-gray-300">TL</span></p>
+                                    <div class="w-full h-1 bg-gray-100 rounded-full mt-4 overflow-hidden">
+                                        <div class="h-full bg-amber-500 rounded-full" style="width: 100%"></div>
+                                    </div>
+                                </div>
+                                <div class="p-6 bg-white rounded-3xl shadow-sm border border-gray-100 transition-all hover:border-emerald-200">
+                                    <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Ödenen</p>
+                                    <p class="text-3xl font-black text-emerald-600 font-mono tracking-tighter">${paidMonth.toLocaleString('tr-TR')} <span class="text-xs font-sans text-gray-300">TL</span></p>
+                                    <div class="w-full h-1 bg-gray-100 rounded-full mt-4 overflow-hidden">
+                                        <div class="h-full bg-emerald-500 rounded-full" style="width: ${totalMonth > 0 ? (paidMonth / totalMonth) * 100 : 0}%"></div>
+                                    </div>
+                                </div>
+                                <div class="p-6 bg-white rounded-3xl shadow-sm border border-gray-100 transition-all hover:border-red-200">
+                                    <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Ödenecek</p>
+                                    <p class="text-3xl font-black text-red-500 font-mono tracking-tighter">${unpaidMonth.toLocaleString('tr-TR')} <span class="text-xs font-sans text-gray-300">TL</span></p>
+                                    <div class="w-full h-1 bg-gray-100 rounded-full mt-4 overflow-hidden">
+                                        <div class="h-full bg-red-500 rounded-full animate-pulse" style="width: ${totalMonth > 0 ? (unpaidMonth / totalMonth) * 100 : 0}%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Clean Filter Bar -->
+                        <div class="flex flex-col sm:flex-row gap-4 items-center bg-white/50 backdrop-blur-md p-4 rounded-[2rem] border border-white shadow-sm sticky top-4 z-20">
+                            <div class="flex-1 relative w-full">
+                                <i data-lucide="search" class="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                                <input type="text" oninput="App.state.expenseSearch = this.value; App.updateUI()" value="${this.state.expenseSearch || ''}" placeholder="Harcama ara..." class="w-full pl-14 pr-6 py-4 bg-white border-none rounded-2xl font-bold text-sm shadow-sm focus:ring-2 focus:ring-amber-500 transition-all outline-none">
+                            </div>
+                            <div class="flex gap-2 w-full sm:w-auto">
+                                <button onclick="App.openExpenseFilterModal()" class="flex-1 sm:flex-none h-14 px-6 bg-white text-gray-600 rounded-2xl flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest shadow-sm border border-gray-100 hover:bg-gray-50 active-scale">
+                                    <i data-lucide="filter" size="16"></i>
+                                    <span>Filtre</span>
+                                </button>
+                                <button onclick="App.openNewExpenseModal()" class="flex-1 sm:flex-none h-14 px-8 bg-amber-600 text-white rounded-2xl flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest shadow-xl shadow-amber-600/30 hover:bg-amber-700 active-scale">
+                                    <i data-lucide="plus" size="20"></i>
+                                    <span>Yeni Ekle</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Modern Card List Layout -->
+                        <div class="space-y-4">
+                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center px-4 gap-4">
+                                <p class="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] italic">Harcama Dökümü (${filtered.length} Kayıt)</p>
+                                
+                                <div class="flex items-center gap-2 bg-gray-100/50 p-1 rounded-xl border border-gray-100">
+                                    <button onclick="App.state.expenseSort = 'date'; App.state.expenseSortDir = App.state.expenseSortDir === 'desc' ? 'asc' : 'desc'; App.updateUI()" class="px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 transition-all ${this.state.expenseSort === 'date' ? 'bg-white text-amber-600 shadow-sm' : 'text-gray-400'}">
+                                        <i data-lucide="calendar" size="10"></i> TARİH
+                                        ${this.state.expenseSort === 'date' ? `<i data-lucide="${this.state.expenseSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}" size="10"></i>` : ''}
+                                    </button>
+                                    <button onclick="App.state.expenseSort = 'total'; App.state.expenseSortDir = App.state.expenseSortDir === 'desc' ? 'asc' : 'desc'; App.updateUI()" class="px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 transition-all ${this.state.expenseSort === 'total' ? 'bg-white text-amber-600 shadow-sm' : 'text-gray-400'}">
+                                        <i data-lucide="arrow-up-right" size="10"></i> TUTAR
+                                        ${this.state.expenseSort === 'total' ? `<i data-lucide="${this.state.expenseSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}" size="10"></i>` : ''}
+                                    </button>
+                                </div>
+                            </div>
+
+                            ${filtered.length === 0 ? `
+                                <div class="bg-white rounded-[2.5rem] p-20 text-center border border-dashed border-gray-200">
+                                    <div class="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                                        <i data-lucide="receipt-text" size="40" class="text-gray-300"></i>
+                                    </div>
+                                    <h3 class="text-lg font-black text-gray-900 mb-2 tracking-tight">Harcama Bulunamadı</h3>
+                                    <p class="text-sm font-medium text-gray-400 max-w-xs mx-auto">Seçili kriterlere uygun harcama kaydı bulunmuyor. Yeni bir tane eklemeye ne dersiniz?</p>
+                                </div>
+                            ` : filtered.map(e => `
+                                <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-6 transition-all hover:shadow-lg hover:border-amber-100 group relative">
+                                    <div class="flex items-center gap-5 flex-1">
+                                        <div class="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 ${e.status === 'Ödendi' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}">
+                                            <i data-lucide="${e.status === 'Ödendi' ? 'check-circle' : 'clock'}" size="24"></i>
+                                        </div>
+                                        <div class="space-y-1 min-w-0">
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-[9px] font-black text-amber-600 uppercase tracking-widest">${e.category}</span>
+                                                <span class="w-1 h-1 bg-gray-200 rounded-full"></span>
+                                                <span class="text-[9px] font-bold text-gray-400 font-mono italic">${new Date(e.date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })}</span>
+                                            </div>
+                                            <h4 class="text-base font-black text-gray-900 truncate leading-none uppercase tracking-tight">${e.item}</h4>
+                                            ${e.note ? `<p class="text-xs text-gray-500 font-medium line-clamp-1 italic mt-1 border-l-2 border-amber-100 pl-3">${e.note}</p>` : ''}
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="flex items-center justify-between md:justify-end gap-12 pt-4 md:pt-0 border-t md:border-t-0 border-gray-50">
+                                        <div class="text-right">
+                                            <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1 underline underline-offset-4 decoration-gray-100">Tutar</p>
+                                            <p class="text-xl font-black text-gray-900 font-mono tracking-tighter">${(e.total || 0).toLocaleString('tr-TR')} <span class="text-[10px] font-sans text-gray-300">TL</span></p>
+                                            <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mt-1 opacity-50">${e.quantity} x ${e.unitPrice} TL</p>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <button onclick="App.editExpense('${e.id}')" class="p-3 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-2xl transition-all active-scale">
+                                                <i data-lucide="edit-2" size="18"></i>
+                                            </button>
+                                            <button onclick="App.deleteExpense('${e.id}')" class="p-3 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-2xl transition-all active-scale">
+                                                <i data-lucide="trash-2" size="18"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                container.innerHTML = html;
+                lucide.createIcons();
+            },
+
+            openNewExpenseModal() {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up max-h-[90vh] overflow-y-auto">
+                        <h2 class="text-2xl font-black mb-6 italic tracking-tighter">YENİ GİDER</h2>
+                        <div class="space-y-4 mb-8">
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Gider Kalemi</label>
+                                <input id="exp-item" type="text" placeholder="Örn: Şeker, İlaç, Mazot" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Miktar</label>
+                                    <input id="exp-qty" type="number" value="1" oninput="App.calcExpTotal()" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Birim Fiyat (TL)</label>
+                                    <input id="exp-price" type="number" placeholder="0.00" oninput="App.calcExpTotal()" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Toplam (TL)</label>
+                                <input id="exp-total" type="number" readonly class="w-full bg-gray-100 border-none rounded-2xl px-5 py-4 font-black text-sm text-amber-600">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Kategori</label>
+                                    <select id="exp-cat" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                                        ${EXPENSE_CATEGORIES.filter(c => c !== 'Tümü').map(c => `<option value="${c}">${c}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Ödeme Durumu</label>
+                                    <select id="exp-status" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                                        <option value="Ödendi">Ödendi</option>
+                                        <option value="Ödenmedi">Ödenmedi</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Tarih</label>
+                                <input id="exp-date" type="date" value="${new Date().toISOString().split('T')[0]}" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Not</label>
+                                <textarea id="exp-note" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-3 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all min-h-[80px]"></textarea>
+                            </div>
+                        </div>
+                        <div class="flex gap-3">
+                            <button onclick="this.closest('.fixed').remove()" class="flex-1 py-4 bg-gray-100 text-gray-500 font-black rounded-2xl active-scale">İPTAL</button>
+                            <button onclick="App.saveNewExpense()" class="flex-[2] py-4 bg-amber-600 text-white font-black rounded-2xl shadow-xl shadow-amber-600/20 active-scale">KAYDET</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            calcExpTotal() {
+                const qty = parseFloat(document.getElementById('exp-qty').value) || 0;
+                const price = parseFloat(document.getElementById('exp-price').value) || 0;
+                document.getElementById('exp-total').value = (qty * price).toFixed(2);
+            },
+
+            saveNewExpense() {
+                const item = document.getElementById('exp-item').value;
+                const qty = parseFloat(document.getElementById('exp-qty').value);
+                const price = parseFloat(document.getElementById('exp-price').value);
+                const total = parseFloat(document.getElementById('exp-total').value);
+                const cat = document.getElementById('exp-cat').value;
+                const status = document.getElementById('exp-status').value;
+                const date = document.getElementById('exp-date').value;
+                const note = document.getElementById('exp-note').value;
+
+                if (!item || isNaN(total)) {
+                    this.showNotification('Hata', 'Lütfen gerekli alanları doldurun.');
+                    return;
+                }
+
+                const newExp = { 
+                    id: Date.now().toString(), 
+                    item, 
+                    description: item, // for backward compatibility
+                    quantity: qty, 
+                    unitPrice: price, 
+                    total, 
+                    amount: total, // for backward compatibility
+                    category: cat, 
+                    status, 
+                    date, 
+                    note 
+                };
+                this.state.expenses.push(newExp);
+                this.saveData();
+                document.querySelector('.fixed.inset-0.z-\\[100\\]').remove();
+                this.updateUI();
+                this.showNotification('Başarılı', 'Gider kaydedildi.');
+            },
+
+            deleteExpense(id) {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[110] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-xs bg-white rounded-[2rem] shadow-2xl p-8 slide-up text-center">
+                        <div class="w-16 h-16 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                            <i data-lucide="trash-2" size="32"></i>
+                        </div>
+                        <h3 class="text-lg font-black text-gray-900 mb-2">Emin misiniz?</h3>
+                        <p class="text-sm font-medium text-gray-500 mb-6">Bu harcama kaydı kalıcı olarak silinecektir.</p>
+                        <div class="flex gap-3">
+                            <button onclick="this.closest('.fixed').remove()" class="flex-1 py-3 bg-gray-100 text-gray-500 font-black rounded-xl text-xs uppercase tracking-widest active-scale">İPTAL</button>
+                            <button onclick="App._executeDeleteExpense('${id}'); this.closest('.fixed').remove()" class="flex-1 py-3 bg-red-500 text-white font-black rounded-xl text-xs uppercase tracking-widest active-scale shadow-lg shadow-red-500/20">SİL</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+                lucide.createIcons();
+            },
+
+            _executeDeleteExpense(id) {
+                const targetId = String(id);
+                this.state.expenses = this.state.expenses.filter(e => String(e.id) !== targetId);
+                this.saveData();
+                this.updateUI();
+                this.showNotification('Başarılı', 'Harcama kaydı başarıyla silindi.');
+            },
+
+            editExpense(id) {
+                const e = this.state.expenses.find(exp => exp.id === id);
+                if (!e) return;
+
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up max-h-[90vh] overflow-y-auto">
+                        <h2 class="text-2xl font-black mb-6 italic tracking-tighter">GİDER DÜZENLE</h2>
+                        <div class="space-y-4 mb-8">
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Gider Kalemi</label>
+                                <input id="edit-exp-item" type="text" value="${e.item}" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Miktar</label>
+                                    <input id="edit-exp-qty" type="number" value="${e.quantity}" oninput="App.calcEditExpTotal()" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Birim Fiyat (TL)</label>
+                                    <input id="edit-exp-price" type="number" value="${e.unitPrice}" oninput="App.calcEditExpTotal()" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Toplam (TL)</label>
+                                <input id="edit-exp-total" type="number" value="${e.total}" readonly class="w-full bg-gray-100 border-none rounded-2xl px-5 py-4 font-black text-sm text-amber-600">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Kategori</label>
+                                    <select id="edit-exp-cat" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500">
+                                        ${EXPENSE_CATEGORIES.filter(c => c !== 'Tümü').map(c => `<option value="${c}" ${e.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Ödeme Durumu</label>
+                                    <select id="edit-exp-status" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500">
+                                        <option value="Ödendi" ${e.status === 'Ödendi' ? 'selected' : ''}>Ödendi</option>
+                                        <option value="Ödenmedi" ${e.status === 'Ödenmedi' ? 'selected' : ''}>Ödenmedi</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Tarih</label>
+                                <input id="edit-exp-date" type="date" value="${e.date}" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Not</label>
+                                <textarea id="edit-exp-note" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-3 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all min-h-[80px]">${e.note || ''}</textarea>
+                            </div>
+                        </div>
+                        <div class="flex gap-3">
+                            <button onclick="this.closest('.fixed').remove()" class="flex-1 py-4 bg-gray-100 text-gray-500 font-black rounded-2xl active-scale">İPTAL</button>
+                            <button onclick="App.updateExpense('${id}')" class="flex-[2] py-4 bg-amber-600 text-white font-black rounded-2xl shadow-xl shadow-amber-600/20 active-scale">GÜNCELLE</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            calcEditExpTotal() {
+                const qty = parseFloat(document.getElementById('edit-exp-qty').value) || 0;
+                const price = parseFloat(document.getElementById('edit-exp-price').value) || 0;
+                document.getElementById('edit-exp-total').value = (qty * price).toFixed(2);
+            },
+
+            updateExpense(id) {
+                const item = document.getElementById('edit-exp-item').value;
+                const qty = parseFloat(document.getElementById('edit-exp-qty').value);
+                const price = parseFloat(document.getElementById('edit-exp-price').value);
+                const total = parseFloat(document.getElementById('edit-exp-total').value);
+                const cat = document.getElementById('edit-exp-cat').value;
+                const status = document.getElementById('edit-exp-status').value;
+                const date = document.getElementById('edit-exp-date').value;
+                const note = document.getElementById('edit-exp-note').value;
+
+                if (!item || isNaN(total)) return;
+
+                const idx = this.state.expenses.findIndex(e => e.id === id);
+                if (idx > -1) {
+                    this.state.expenses[idx] = {
+                        ...this.state.expenses[idx],
+                        item, quantity: qty, unitPrice: price, total, amount: total, category: cat, status, date, note
+                    };
+                    this.saveData();
+                    document.querySelector('.fixed.inset-0.z-\\[100\\]').remove();
+                    this.updateUI();
+                    this.showNotification('Başarılı', 'Gider güncellendi.');
+                }
+            },
+
+            openExpenseFilterModal() {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up">
+                        <h2 class="text-2xl font-black mb-6 italic tracking-tighter">FİLTRELE</h2>
+                        <div class="space-y-6">
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Zaman Aralığı</label>
+                                <div class="grid grid-cols-3 gap-2 mt-2">
+                                    ${['Tümü', 'Bu Ay', 'Geçen Ay'].map(f => `
+                                        <button onclick="App.state.expenseFilter = '${f}'; App.updateUI(); this.closest('.fixed').remove()" class="py-3 rounded-2xl text-[10px] font-black transition-all ${this.state.expenseFilter === f ? 'bg-amber-600 text-white' : 'bg-gray-50 text-gray-400'}">${f}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Kategori</label>
+                                <div class="grid grid-cols-2 gap-2 mt-2">
+                                    ${EXPENSE_CATEGORIES.map(c => `
+                                        <button onclick="App.state.expenseCategory = '${c}'; App.updateUI(); this.closest('.fixed').remove()" class="py-3 rounded-2xl text-[10px] font-black transition-all ${this.state.expenseCategory === c ? 'bg-amber-600 text-white' : 'bg-gray-50 text-gray-400'}">${c}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Durum</label>
+                                <div class="grid grid-cols-3 gap-2 mt-2">
+                                    ${['Tümü', 'Ödendi', 'Ödenmedi'].map(s => `
+                                        <button onclick="App.state.expenseStatusFilter = '${s}'; App.updateUI(); this.closest('.fixed').remove()" class="py-3 rounded-2xl text-[10px] font-black transition-all ${this.state.expenseStatusFilter === s ? 'bg-amber-600 text-white' : 'bg-gray-50 text-gray-400'}">${s}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            // --- Notes ---
+            renderNotes(container) {
+                const filtered = this.state.notes.filter(n => {
+                    const matchesCategory = this.state.noteCategory === 'Tümü' || n.category === this.state.noteCategory;
+                    const matchesSearch = n.title.toLowerCase().includes(this.state.searchQuery.toLowerCase()) || n.content.toLowerCase().includes(this.state.searchQuery.toLowerCase());
+                    return matchesCategory && matchesSearch;
+                }).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || new Date(b.date) - new Date(a.date));
+
+                let html = `
+                    <div class="space-y-6 pb-24">
+                        <!-- Search & Filter -->
+                        <div class="space-y-4">
+                            <div class="relative">
+                                <i data-lucide="search" class="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                                <input type="text" oninput="App.state.searchQuery = this.value; App.updateUI()" value="${this.state.searchQuery}" placeholder="Notlarda ara..." class="w-full bg-white border-none rounded-3xl pl-14 pr-6 py-4 font-bold text-sm shadow-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                            </div>
+                            <div class="flex gap-2 overflow-x-auto no-scrollbar py-1">
+                                ${NOTE_CATEGORIES.map(cat => `
+                                    <button onclick="App.state.noteCategory = '${cat}'; App.updateUI()" class="whitespace-nowrap px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${this.state.noteCategory === cat ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20' : 'bg-white text-gray-400 shadow-sm border border-gray-100'}">
+                                        ${cat}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Notes Grid -->
+                        <div class="grid grid-cols-1 gap-4">
+                            ${filtered.length === 0 ? `
+                                <div class="text-center py-12">
+                                    <div class="w-16 h-16 bg-gray-50 rounded-3xl flex items-center justify-center mx-auto mb-4 text-gray-300"><i data-lucide="notebook" size="32"></i></div>
+                                    <p class="text-sm font-bold text-gray-400">Henüz not bulunmuyor.</p>
+                                </div>
+                            ` : filtered.map(note => `
+                                <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-gray-100 space-y-4 relative active-scale group">
+                                    ${note.pinned ? '<div class="absolute top-6 right-6 text-amber-500"><i data-lucide="pin" size="16"></i></div>' : ''}
+                                    <div class="space-y-1">
+                                        <p class="text-[10px] font-black text-amber-600 uppercase tracking-widest">${note.category}</p>
+                                        <h3 class="text-lg font-black text-gray-900 leading-tight">${note.title}</h3>
+                                    </div>
+                                    <p class="text-sm text-gray-600 line-clamp-3 font-medium">${note.content}</p>
+                                    <div class="flex justify-between items-center pt-2">
+                                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">${new Date(note.date).toLocaleDateString('tr-TR')}</p>
+                                        <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <button onclick="App.toggleNotePin('${note.id}')" class="p-2 text-gray-400 hover:text-amber-500"><i data-lucide="pin" size="16"></i></button>
+                                            <button onclick="App.deleteNote('${note.id}')" class="p-2 text-gray-400 hover:text-red-500"><i data-lucide="trash-2" size="16"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <button onclick="App.openNewNoteModal()" class="fixed bottom-10 right-6 w-14 h-14 bg-amber-600 text-white rounded-2xl flex items-center justify-center shadow-2xl shadow-amber-600/40 active-scale z-40">
+                            <i data-lucide="plus" size="28"></i>
+                        </button>
+                    </div>
+                `;
+                container.innerHTML = html;
+            },
+
+            openNewNoteModal() {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up">
+                        <h2 class="text-2xl font-black mb-6 italic tracking-tighter">YENİ NOT</h2>
+                        <div class="space-y-4 mb-8">
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Başlık</label>
+                                <input id="note-title" type="text" placeholder="Not başlığı..." class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">İçerik</label>
+                                <textarea id="note-content" rows="4" placeholder="Notunuzu buraya yazın..." class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all resize-none"></textarea>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Kategori</label>
+                                    <select id="note-cat" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                                        ${NOTE_CATEGORIES.filter(c => c !== 'Tümü').map(c => `<option value="${c}">${c}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Tarih</label>
+                                    <input id="note-date" type="date" value="${new Date().toISOString().split('T')[0]}" class="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex gap-3">
+                            <button onclick="this.closest('.fixed').remove()" class="flex-1 py-4 bg-gray-100 text-gray-500 font-black rounded-2xl active-scale">İPTAL</button>
+                            <button onclick="App.saveNewNote()" class="flex-[2] py-4 bg-amber-600 text-white font-black rounded-2xl shadow-xl shadow-amber-600/20 active-scale">KAYDET</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            saveNewNote() {
+                const title = document.getElementById('note-title').value;
+                const content = document.getElementById('note-content').value;
+                const cat = document.getElementById('note-cat').value;
+                const date = document.getElementById('note-date').value;
+
+                if (!title || !content) {
+                    this.showNotification('Hata', 'Lütfen tüm alanları doldurun.');
+                    return;
+                }
+
+                const newNote = { id: Date.now().toString(), title, content, category: cat, date, pinned: false };
+                this.state.notes.push(newNote);
+                this.saveData();
+                document.querySelector('.fixed.inset-0.z-\\[100\\]').remove();
+                this.updateUI();
+                this.showNotification('Başarılı', 'Not kaydedildi.');
+            },
+
+            toggleNotePin(id) {
+                const note = this.state.notes.find(n => n.id === id);
+                if (note) {
+                    note.pinned = !note.pinned;
+                    this.saveData();
+                    this.updateUI();
+                }
+            },
+
+            deleteNote(id) {
+                if (confirm('Bu notu silmek istediğinize emin misiniz?')) {
+                    this.state.notes = this.state.notes.filter(n => n.id !== id);
+                    this.saveData();
+                    this.updateUI();
+                }
+            },
+
+            // --- History ---
+            renderHistory(container) {
+                let allHistory = [];
+                this.state.hives.forEach(hive => {
+                    if (hive.history) {
+                        hive.history.forEach(h => {
+                            allHistory.push({ ...h, hiveNo: hive.no });
+                        });
+                    }
+                });
+
+                allHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+                const filtered = allHistory.filter(h => {
+                    const matchesSearch = h.action.toLowerCase().includes(this.state.searchQuery.toLowerCase()) || h.hiveNo.toString().includes(this.state.searchQuery);
+                    return matchesSearch;
+                });
+
+                // History Summary
+                const actionCounts = {};
+                filtered.forEach(h => actionCounts[h.action] = (actionCounts[h.action] || 0) + 1);
+                const mostFreqAction = Object.entries(actionCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '-';
+                
+                const hiveActivity = {};
+                filtered.forEach(h => hiveActivity[h.hiveNo] = (hiveActivity[h.hiveNo] || 0) + 1);
+                const topHives = Object.entries(hiveActivity).sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+                let html = `
+                    <div class="space-y-6 pb-6">
+                        <!-- Summary Card -->
+                        <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-gray-100 space-y-4">
+                            <h3 class="text-xs font-black text-gray-400 uppercase tracking-widest">İşlem Özeti</h3>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-[10px] font-bold text-gray-400 uppercase">Toplam İşlem</p>
+                                    <p class="text-lg font-black text-gray-900">${filtered.length}</p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] font-bold text-gray-400 uppercase">En Sık İşlem</p>
+                                    <p class="text-lg font-black text-gray-900 truncate">${mostFreqAction}</p>
+                                </div>
+                            </div>
+                            <div class="pt-4 border-t border-gray-50">
+                                <p class="text-[10px] font-bold text-gray-400 uppercase mb-2">En Aktif Kovanlar</p>
+                                <div class="flex gap-2">
+                                    ${topHives.map(([no, count]) => `
+                                        <div class="bg-amber-50 px-3 py-1 rounded-lg text-[10px] font-black text-amber-600">#${no} (${count})</div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="relative">
+                            <i data-lucide="search" class="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                            <input type="text" oninput="App.state.searchQuery = this.value; App.updateUI()" value="${this.state.searchQuery}" placeholder="İşlemlerde veya kovanlarda ara..." class="w-full bg-white border-none rounded-3xl pl-14 pr-6 py-4 font-bold text-sm shadow-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                        </div>
+
+                        <div class="space-y-4">
+                            ${filtered.length === 0 ? `
+                                <div class="text-center py-12">
+                                    <p class="text-sm font-bold text-gray-400">Geçmiş işlem bulunamadı.</p>
+                                </div>
+                            ` : filtered.map(h => `
+                                <div onclick="App.openHiveDetail(${h.hiveNo})" class="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex items-center justify-between active-scale">
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center font-black text-sm">
+                                            #${h.hiveNo}
+                                        </div>
+                                        <div>
+                                            <p class="text-sm font-black text-gray-900">${h.action}</p>
+                                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">${new Date(h.date).toLocaleString('tr-TR')}</p>
+                                        </div>
+                                    </div>
+                                    <i data-lucide="chevron-right" class="text-gray-300" size="18"></i>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                container.innerHTML = html;
+            },
+
+            // --- Plans Page ---
+            renderPlans(container) {
+                let html = `
+                    <div class="space-y-6 pb-6">
+                        <div class="bg-amber-600 p-8 rounded-[2.5rem] text-white space-y-2">
+                            <h2 class="text-2xl font-black italic tracking-tighter">YILLIK PLANLAR</h2>
+                            <p class="text-[10px] font-black text-amber-200 uppercase tracking-widest">Mevsimsel Arıcılık Takvimi</p>
+                        </div>
+                        <div class="grid grid-cols-1 gap-4">
+                            ${this.state.monthlyPlans.map((plan, idx) => {
+                                const completedCount = plan.items.filter(i => i.completed).length;
+                                const progress = plan.items.length > 0 ? (completedCount / plan.items.length) * 100 : 0;
+                                return `
+                                    <div onclick="App.showMonthPlanPopup(${idx})" class="bg-white p-6 rounded-[2rem] shadow-sm border border-gray-100 space-y-4 active-scale">
+                                        <div class="flex justify-between items-start">
+                                            <div>
+                                                <h3 class="text-lg font-black text-gray-900">${plan.month}</h3>
+                                                <p class="text-[10px] font-black text-amber-600 uppercase tracking-widest">${plan.theme}</p>
+                                            </div>
+                                            <div class="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center text-gray-400">
+                                                <i data-lucide="calendar" size="18"></i>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-2">
+                                            <div class="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
+                                                <span class="text-gray-400">İlerleme</span>
+                                                <span class="text-gray-900">${Math.round(progress)}%</span>
+                                            </div>
+                                            <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                                                <div class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: ${progress}%"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+                container.innerHTML = html;
+            },
+
+            // --- Settings ---
+            renderSettings(container) {
+                const greeting = (this.state.settings.firstName || this.state.settings.lastName) 
+                    ? `Merhaba ${this.state.settings.firstName || ''} ${this.state.settings.lastName || ''}`.trim()
+                    : 'Merhaba Arıcı!';
+
+                let html = `
+                    <div class="space-y-6 pb-6 animate-fade-in">
+                        <!-- Dynamic Greeting Preview -->
+                        <div class="bg-gradient-to-br from-amber-500 to-amber-600 p-8 rounded-[3rem] text-white shadow-xl shadow-amber-200 relative overflow-hidden group">
+                            <i data-lucide="smile" class="absolute -right-4 -top-4 w-32 h-32 opacity-10 rotate-12 group-hover:rotate-0 transition-transform duration-700"></i>
+                            <p id="settings-greeting-sub" class="text-amber-100 font-medium text-[10px] mb-1 uppercase tracking-widest">Önizleme</p>
+                            <h2 id="settings-greeting-text" class="text-3xl font-black italic tracking-tighter">${greeting}</h2>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-6">
+                            <div class="space-y-4">
+                                <h3 class="text-sm font-black text-gray-400 uppercase tracking-widest">Profil Ayarları</h3>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="space-y-2">
+                                        <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Adınız</label>
+                                        <input type="text" id="setting-first-name" value="${this.state.settings.firstName || ''}" oninput="App.updateSetting('firstName', this.value)" class="w-full p-4 bg-gray-50 border border-transparent rounded-2xl font-black focus:border-amber-500/20 focus:bg-white transition-all outline-none text-sm">
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Soyadınız</label>
+                                        <input type="text" id="setting-last-name" value="${this.state.settings.lastName || ''}" oninput="App.updateSetting('lastName', this.value)" class="w-full p-4 bg-gray-50 border border-transparent rounded-2xl font-black focus:border-amber-500/20 focus:bg-white transition-all outline-none text-sm">
+                                    </div>
+                                </div>
+                                <div class="space-y-2">
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Hedef Kovan Sayısı</label>
+                                    <input type="number" id="setting-hive-count" value="${this.state.settings.hiveCount}" onchange="App.updateSetting('hiveCount', this.value)" class="w-full p-4 bg-gray-50 border border-transparent rounded-2xl font-black focus:border-amber-500/20 focus:bg-white transition-all outline-none text-sm">
+                                </div>
+                                <div class="space-y-2">
+                                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Aktif İşletme Konumu</label>
+                                    <div class="flex bg-gray-100 p-1 rounded-2xl">
+                                        ${this.state.locations.map(l => `
+                                            <button onclick="App.updateSetting('activeLocation', '${l.id}'); App.fetchWeather();" class="flex-1 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${this.state.settings.activeLocation === l.id ? 'bg-white text-amber-600 shadow-sm' : 'text-gray-400'}">${l.name.split(',')[0]}</button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-red-50 p-6 rounded-[2.5rem] border border-red-100 space-y-4">
+                            <h3 class="text-sm font-black text-red-600 uppercase tracking-widest ml-1">Tehlikeli Bölge</h3>
+                            <button onclick="App.resetData()" class="w-full py-4 bg-red-600 text-white font-black rounded-2xl transition-all active:scale-[0.98] shadow-lg shadow-red-500/20">TÜM VERİLERİ SIFIRLA</button>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML = html;
+                lucide.createIcons();
+            },
+
+            // --- Logic Methods ---
+            quickAction(action) {
+                if (this.state.selectedHives.length === 0) {
+                    this.showNotification('Seçim Yok', 'Lütfen önce kovan seçin.');
+                    this.setActivePage('hives');
+                    return;
+                }
+                const date = new Date().toLocaleDateString('tr-TR');
+                const isoDate = new Date().toISOString();
+                this.state.hives.forEach(h => {
+                    if (this.state.selectedHives.includes(h.id)) {
+                        h.history.unshift({ id: Date.now(), action, date, notes: 'Hızlı İşlem' });
+                        h.lastAction = action;
+                        h.lastActionDate = date;
+                        h.status = 'green';
+                        this.syncTaskFromAction(h.no, action);
+                    }
+                });
+                this.state.selectedHives = [];
+                this.saveData();
+                this.updateUI();
+                this.showNotification('Başarılı', `${action} işlemi uygulandı.`);
+            },
+
+            syncTaskFromAction(hiveNo, action) {
+                const category = ACTION_CATEGORY_MAP[action] || 'Bakım';
+                const newTask = {
+                    id: Date.now().toString() + Math.random(),
+                    title: `${hiveNo} nolu kovan: ${action}`,
+                    category: category,
+                    date: new Date().toISOString().split('T', 1)[0],
+                    completed: true,
+                    hiveNo: hiveNo,
+                    status: 'Tamam'
+                };
+                this.state.tasks.push(newTask);
+            },
+
+            renderHiveTracking(container) {
+                const hiveId = this.state.selectedTrackingHive || (this.state.hives.length > 0 ? this.state.hives[0].id : null);
+                const hive = this.state.hives.find(h => h.id === hiveId);
+                
+                let html = `<div class="space-y-6 pb-6 animate-fade-in">`;
+                
+                // Hive Selector
+                html += `
+                    <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-4">
+                        <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Kovan Seçin</label>
+                        <select onchange="App.state.selectedTrackingHive = parseInt(this.value); App.updateUI()" class="w-full p-4 bg-gray-50 border-none rounded-2xl font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all outline-none">
+                            ${this.state.hives.map(h => `<option value="${h.id}" ${h.id === hiveId ? 'selected' : ''}>Kovan #${h.id}</option>`).join('')}
+                        </select>
+                    </div>
+                `;
+
+                if (hive) {
+                    const hiveTasks = this.state.tasks.filter(t => t.hiveNo === hive.id || (typeof t.hives === 'string' && t.hives.split(',').map(s => s.trim()).includes(hive.id.toString())));
+                    const activeTasks = hiveTasks.filter(t => t.status === 'Aktif');
+                    const completedTasks = hiveTasks.filter(t => t.status === 'Tamam');
+
+                    html += `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Basic Info -->
+                            <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 flex flex-col justify-between">
+                                <div class="flex justify-between items-start mb-4">
+                                    <div>
+                                        <h3 class="text-3xl font-black text-gray-900 italic tracking-tighter">KOVAN #${hive.id}</h3>
+                                        <p class="text-[10px] font-black text-amber-600 uppercase tracking-widest">Durum Özeti</p>
+                                    </div>
+                                    <div class="w-12 h-12 rounded-2xl ${hive.status === 'green' ? 'bg-emerald-50 text-emerald-600' : hive.status === 'yellow' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'} flex items-center justify-center">
+                                        <i data-lucide="${hive.status === 'green' ? 'check-circle' : 'alert-circle'}" size="24"></i>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1">
+                                    ${hive.labels.map(l => `<span class="px-2 py-0.5 rounded-lg text-[8px] font-black ${HIVE_LABEL_COLORS[l]} text-white uppercase">${l}</span>`).join('')}
+                                    ${hive.labels.length === 0 ? '<span class="text-[10px] font-bold text-gray-400 italic">Etiket Yok</span>' : ''}
+                                </div>
+                            </div>
+
+                            <!-- Quick Stats -->
+                            <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 grid grid-cols-2 gap-4">
+                                <div class="space-y-1">
+                                    <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">İşlem Sayısı</p>
+                                    <p class="text-2xl font-black text-gray-900">${hive.history.length}</p>
+                                </div>
+                                <div class="space-y-1">
+                                    <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Aktif Görev</p>
+                                    <p class="text-2xl font-black text-gray-900">${activeTasks.length}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Timeline -->
+                        <div class="space-y-4">
+                            <h3 class="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Kovan Zaman Tüneli</h3>
+                            
+                            <!-- Future/Pending Tasks -->
+                            <div class="space-y-2">
+                                <p class="text-[10px] font-black text-blue-500 uppercase tracking-widest ml-1">Planlanan İşlemler</p>
+                                ${activeTasks.length === 0 ? '<div class="p-4 bg-blue-50 rounded-2xl border border-dashed border-blue-100 text-center text-xs font-bold text-blue-400 italic">Planlanan işlem yok</div>' : activeTasks.map(t => `
+                                    <div class="bg-white p-4 rounded-3xl shadow-sm border border-l-4 border-l-blue-400 flex justify-between items-center group active-scale">
+                                        <div>
+                                            <p class="text-sm font-black text-gray-900">${t.title}</p>
+                                            <p class="text-[8px] font-bold text-blue-400 uppercase tracking-widest">${t.date}</p>
+                                        </div>
+                                        <button onclick="App.completeTask('${t.id}')" class="w-8 h-8 bg-blue-50 text-blue-500 rounded-xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><i data-lucide="check" size="16"></i></button>
+                                    </div>
+                                `).join('')}
+                            </div>
+
+                            <!-- History -->
+                            <div class="space-y-2">
+                                <p class="text-[10px] font-black text-emerald-500 uppercase tracking-widest ml-1">Geçmiş Kayıtlar</p>
+                                ${hive.history.length === 0 ? '<div class="p-4 bg-emerald-50 rounded-2xl border border-dashed border-emerald-100 text-center text-xs font-bold text-emerald-400 italic">Henüz bir kayıt yok</div>' : hive.history.map(h => `
+                                    <div class="bg-white p-4 rounded-3xl shadow-sm border border-l-4 border-l-emerald-400 flex justify-between items-center">
+                                        <div>
+                                            <p class="text-sm font-black text-gray-900">${h.action}</p>
+                                            <p class="text-[8px] font-bold text-emerald-400 uppercase tracking-widest">${h.date}</p>
+                                        </div>
+                                        <div class="text-[10px] font-bold text-gray-400">${h.notes || ''}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+
+                             <!-- Kovan Notu -->
+                            <div class="space-y-2">
+                                <p class="text-[10px] font-black text-amber-500 uppercase tracking-widest ml-1">Kovan Özel Notu</p>
+                                <div class="bg-amber-50 p-6 rounded-[2.5rem] border border-amber-100">
+                                    <textarea onchange="App.updateHiveNotes(${hive.id}, this.value)" class="w-full bg-transparent border-none focus:ring-0 text-sm font-bold text-amber-800 placeholder-amber-300 resize-none min-h-[120px]" placeholder="Bu kovan için özel notlar ekleyin...">${hive.notes || ''}</textarea>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                html += `</div>`;
+                container.innerHTML = html;
+            },
+
+            openBulkTagModal() {
+                if (this.state.selectedHives.length === 0) {
+                    this.showNotification('Seçim Yok', 'Lütfen önce kovan(ları) seçin.');
+                    return;
+                }
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up">
+                        <h2 class="text-2xl font-black mb-2 italic tracking-tighter">ETİKETLE</h2>
+                        <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-6">${this.state.selectedHives.length} Kovan Seçili</p>
+                        
+                        <div class="grid grid-cols-2 gap-3 mb-8">
+                            ${HIVE_LABELS.map(lab => `
+                                <button onclick="App.applyBulkTag('${lab}')" class="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex flex-col items-center gap-2 active-scale group">
+                                    <div class="w-2 h-2 rounded-full ${HIVE_LABEL_COLORS[lab]}"></div>
+                                    <span class="text-[10px] font-black text-gray-700 uppercase">${lab}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                        
+                        <button onclick="this.closest('.fixed').remove()" class="w-full py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest active-scale">İPTAL</button>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            applyBulkTag(label) {
+                this.state.hives.forEach(h => {
+                    if (this.state.selectedHives.includes(h.id)) {
+                        if (!h.labels.includes(label)) {
+                            h.labels.push(label);
+                        }
+                    }
+                });
+                this.state.selectedHives = [];
+                this.saveData();
+                document.getElementById('modal-container').innerHTML = '';
+                this.updateUI();
+                this.setActivePage('hives');
+                this.showNotification('Başarılı', `Seçili kovanlar ${label} olarak etiketlendi.`);
+            },
+
+            async fetchWeather() {
+                const loc = this.state.locations.find(l => l.id === this.state.settings.activeLocation) || this.state.locations[0];
+                if (!loc) return;
+                try {
+                    const baseUrl = 'https://api.open-meteo.com/v1/forecast';
+                    const params = `?latitude=${loc.lat}&longitude=${loc.lon}&current_weather=true&hourly=temperature_2m,weathercode,relativehumidity_2m,precipitation_probability,precipitation&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&timezone=auto`;
+                    const res = await fetch(baseUrl + params);
+                    const data = await res.json();
+                    if (!data || !data.current_weather) throw new Error('Hata');
+                    
+                    this.state.weatherData = {
+                        current: {
+                            temp: data.current_weather.temperature,
+                            condition: this.getWeatherCondition(data.current_weather.weathercode),
+                            wind: data.current_weather.windspeed,
+                            humidity: data.hourly.relativehumidity_2m[0],
+                            precipProb: data.hourly.precipitation_probability[0],
+                            precipAmount: data.hourly.precipitation[0]
+                        },
+                        hourly: data.hourly.time.map((t, i) => ({
+                            time: t,
+                            temp: data.hourly.temperature_2m[i],
+                            condition: this.getWeatherCondition(data.hourly.weathercode[i]),
+                            humidity: data.hourly.relativehumidity_2m[i],
+                            precipProb: data.hourly.precipitation_probability[i],
+                            precipAmount: data.hourly.precipitation[i]
+                        })),
+                        daily: data.daily.time.map((t, i) => ({
+                            date: new Date(t).toLocaleDateString('tr-TR', { weekday: 'short' }),
+                            maxTemp: data.daily.temperature_2m_max[i],
+                            minTemp: data.daily.temperature_2m_min[i],
+                            condition: this.getWeatherCondition(data.daily.weathercode[i]),
+                            precipProb: data.daily.precipitation_probability_max[i],
+                            precipAmount: data.daily.precipitation_sum[i]
+                        }))
+                    };
+                    const miniTemp = document.getElementById('mini-temp');
+                    if (miniTemp) miniTemp.innerText = `${Math.round(this.state.weatherData.current.temp)}°`;
+                    this.updateUI();
+                } catch (e) { console.error("Weather error", e); }
+            },
+
+            getWeatherCondition(code) {
+                const codes = { 0: "Açık", 1: "Az Bulutlu", 2: "Parçalı Bulutlu", 3: "Bulutlu", 45: "Sisli", 48: "Kırağı", 51: "Hafif Çisenti", 61: "Hafif Yağmur", 63: "Yağmur", 71: "Hafif Kar", 95: "Fırtına" };
+                return codes[code] || "Bilinmiyor";
+            },
+
+            toggleHiveSelection(id) {
+                const idx = this.state.selectedHives.indexOf(id);
+                if (idx > -1) this.state.selectedHives.splice(idx, 1);
+                else this.state.selectedHives.push(id);
+                this.updateUI();
+            },
+
+            // --- Advanced Gesture Selection ---
+            isSelectionDragging: false,
+            selectionDragMode: 'add',
+
+            startHiveSelection(id, e) {
+                this.isSelectionDragging = true;
+                this.selectionDragMode = this.state.selectedHives.includes(id) ? 'remove' : 'add';
+                this.toggleHiveQuiet(id);
+                // We don't preventDefault to allow double-clicks or other native behaviors if needed
+                // But we stop it for touch to ensure dragging doesn't translate
+                if (e.type === 'touchstart') e.stopPropagation(); 
+            },
+
+            handleHiveEnter(id) {
+                if (!this.isSelectionDragging) return;
+                const isSelected = this.state.selectedHives.includes(id);
+                if (this.selectionDragMode === 'add' && !isSelected) {
+                    this.toggleHiveQuiet(id);
+                } else if (this.selectionDragMode === 'remove' && isSelected) {
+                    this.toggleHiveQuiet(id);
+                }
+            },
+
+            handleHiveTouchMove(e) {
+                if (!this.isSelectionDragging) return;
+                e.preventDefault(); // Stop scroll
+                const touch = e.touches[0];
+                const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                if (target) {
+                    const button = target.closest('[data-hive-id]');
+                    if (button) {
+                        const id = parseInt(button.dataset.hiveId);
+                        this.handleHiveEnter(id);
+                    }
+                }
+            },
+
+            stopHiveSelection() {
+                if (this.isSelectionDragging) {
+                    this.isSelectionDragging = false;
+                    this.updateUI();
+                }
+            },
+
+            toggleHiveQuiet(id) {
+                const idx = this.state.selectedHives.indexOf(id);
+                if (this.selectionDragMode === 'add') {
+                    if (idx === -1) this.state.selectedHives.push(id);
+                } else {
+                    if (idx > -1) this.state.selectedHives.splice(idx, 1);
+                }
+                
+                // Instant visual feedback without full re-render
+                const card = document.querySelector(`[data-hive-id="${id}"]`);
+                if (card) {
+                    const isSelected = this.state.selectedHives.includes(id);
+                    card.classList.toggle('border-amber-500', isSelected);
+                    card.classList.toggle('bg-amber-50', isSelected);
+                    card.classList.toggle('shadow-inner', isSelected);
+                    card.classList.toggle('border-gray-100', !isSelected);
+                    card.classList.toggle('bg-white', !isSelected);
+                    
+                    const span = card.querySelector('span');
+                    if (span) {
+                        span.classList.toggle('text-amber-600', isSelected);
+                        span.classList.toggle('text-gray-900', !isSelected);
+                    }
+                }
+                
+                // Update selection counter if it exists
+                const counter = document.querySelector('.max-w-md p.font-black.text-sm');
+                if (counter) counter.innerText = `${this.state.selectedHives.length} Seçili`;
+            },
+
+            toggleAllHivesVisible() {
+                const filteredHives = this.state.hives.filter(hive => {
+                    const matchesSearch = !this.state.searchQuery || hive.id.toString().includes(this.state.searchQuery);
+                    const matchesLabel = this.state.hiveLabelFilter === 'Tümü' || (hive.labels || []).includes(this.state.hiveLabelFilter);
+                    const matchesAction = this.state.hiveActionFilter === 'Tümü' || hive.lastAction === this.state.hiveActionFilter;
+                    return matchesSearch && matchesLabel && matchesAction;
+                });
+                const filteredIds = filteredHives.map(h => h.id);
+                
+                const allSelected = filteredIds.every(id => this.state.selectedHives.includes(id));
+                
+                if (allSelected) {
+                    // Deselect only those that were visible
+                    this.state.selectedHives = this.state.selectedHives.filter(id => !filteredIds.includes(id));
+                } else {
+                    // Select all visible (preserving already selected ones that might be hidden)
+                    filteredIds.forEach(id => {
+                        if (!this.state.selectedHives.includes(id)) {
+                            this.state.selectedHives.push(id);
+                        }
+                    });
+                }
+                this.updateUI();
+            },
+
+            clearSelection() {
+                this.state.selectedHives = [];
+                this.updateUI();
+            },
+
+            openBulkActionModal() {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up">
+                        <h2 class="text-2xl font-black mb-6">Toplu İşlem</h2>
+                        <div class="space-y-4">
+                            <select id="bulk-action-select" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold focus:outline-none">
+                                <option value="">İşlem Seçin...</option>
+                                ${READY_ACTIONS.map(a => `<option value="${a}">${a}</option>`).join('')}
+                            </select>
+                            <button onclick="App.applyBulkAction()" class="w-full py-4 bg-amber-600 text-white font-black rounded-2xl active-scale">UYGULA</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            applyBulkAction() {
+                const selectEl = document.getElementById('bulk-action-select');
+                if (!selectEl) return;
+                const action = selectEl.value;
+                if (!action) return;
+
+                const date = new Date().toLocaleDateString('tr-TR');
+                this.state.hives.forEach(h => {
+                    if (this.state.selectedHives.includes(h.id)) {
+                        h.history.unshift({ id: Date.now(), action, date, notes: '' });
+                        h.lastAction = action;
+                        h.lastActionDate = date;
+                        h.status = 'green';
+                        this.syncTaskFromAction(h.no, action);
+                    }
+                });
+
+                this.state.selectedHives = [];
+                this.saveData();
+                document.querySelector('.fixed.inset-0.z-\\[100\\]').remove();
+                this.updateUI();
+                this.showNotification('Başarılı', 'İşlem kovanlara uygulandı.');
+            },
+
+            openHiveDetail(id) {
+                const hive = this.state.hives.find(h => h.id === id);
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] slide-up">
+                        <div class="p-6 border-b flex justify-between items-center">
+                            <h2 class="text-2xl font-black">Kovan #${hive.id}</h2>
+                            <button onclick="this.closest('.fixed').remove()" class="p-2 active-scale"><i data-lucide="x"></i></button>
+                        </div>
+                        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+                            <div class="space-y-2">
+                                <label class="text-xs font-black text-gray-400 uppercase tracking-widest">Etiketler</label>
+                                <div class="flex flex-wrap gap-2">
+                                    ${HIVE_LABELS.map(lab => {
+                                        const hasLabel = hive.labels.includes(lab);
+                                        return `
+                                            <button onclick="App.toggleHiveLabel(${hive.id}, '${lab}')" class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${hasLabel ? 'bg-amber-600 text-white shadow-md' : 'bg-gray-50 text-gray-400 border border-gray-200'}">
+                                                ${lab}
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-xs font-black text-gray-400 uppercase tracking-widest">Hızlı İşlem</label>
+                                <div class="flex gap-2">
+                                    <select id="hive-quick-action" class="flex-1 p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold focus:outline-none">
+                                        <option value="">İşlem Seçin...</option>
+                                        ${READY_ACTIONS.map(a => `<option value="${a}">${a}</option>`).join('')}
+                                    </select>
+                                    <button onclick="App.applyHiveAction(${hive.id})" class="px-4 bg-amber-600 text-white rounded-xl font-black text-xs active-scale">EKLE</button>
+                                </div>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-xs font-black text-gray-400 uppercase tracking-widest">Notlar</label>
+                                <textarea id="hive-notes" onchange="App.updateHiveNotes(${hive.id}, this.value)" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none min-h-[100px]">${hive.notes || ''}</textarea>
+                            </div>
+                            <div class="space-y-4">
+                                <label class="text-xs font-black text-gray-400 uppercase tracking-widest">Geçmiş İşlemler</label>
+                                ${hive.history.length === 0 ? '<p class="text-gray-400 text-xs font-bold">Henüz işlem kaydı yok.</p>' : ''}
+                                ${hive.history.map(h => `
+                                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+                                        <span class="font-bold text-sm text-gray-700">${h.action}</span>
+                                        <span class="text-[10px] font-bold text-gray-400">${h.date}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+                lucide.createIcons();
+            },
+
+            toggleHiveLabel(id, label) {
+                const hive = this.state.hives.find(h => h.id === id);
+                if (hive) {
+                    const idx = hive.labels.indexOf(label);
+                    if (idx > -1) hive.labels.splice(idx, 1);
+                    else hive.labels.push(label);
+                    this.saveData();
+                    this.updateUI();
+                    this.openHiveDetail(id);
+                }
+            },
+
+            applyHiveAction(id) {
+                const select = document.getElementById('hive-quick-action');
+                const action = select.value;
+                if (!action) return;
+
+                const hive = this.state.hives.find(h => h.id === id);
+                if (hive) {
+                    const date = new Date().toLocaleDateString('tr-TR');
+                    hive.history.unshift({ action, date });
+                    hive.lastAction = action;
+                    hive.lastActionDate = date;
+                    this.saveData();
+                    this.updateUI();
+                    this.showNotification('Başarılı', 'İşlem kaydedildi.');
+                    this.openHiveDetail(id);
+                }
+            },
+
+            updateHiveNotes(id, notes) {
+                const hive = this.state.hives.find(h => h.id === id);
+                if (hive) { hive.notes = notes; this.saveData(); }
+            },
+
+            openNewStockModal() {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up">
+                        <h2 class="text-2xl font-black mb-6">Yeni Stok</h2>
+                        <div class="space-y-4">
+                            <input type="text" id="stock-name" placeholder="Ürün Adı" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold focus:outline-none">
+                            <div class="flex gap-2">
+                                <input type="number" id="stock-qty" placeholder="Miktar" class="flex-1 p-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold focus:outline-none">
+                                <input type="text" id="stock-unit" placeholder="Birim" class="w-24 p-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold focus:outline-none">
+                            </div>
+                            <select id="stock-cat" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold focus:outline-none">
+                                ${STOCK_CATEGORIES.filter(c => c !== 'Tümü').map(c => `<option value="${c}">${c}</option>`).join('')}
+                            </select>
+                            <button onclick="App.saveNewStock()" class="w-full py-4 bg-blue-600 text-white font-black rounded-2xl active-scale">KAYDET</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            saveNewStock() {
+                const nameEl = document.getElementById('stock-name');
+                const qtyEl = document.getElementById('stock-qty');
+                const unitEl = document.getElementById('stock-unit');
+                const catEl = document.getElementById('stock-cat');
+
+                if (!nameEl || !qtyEl || !unitEl || !catEl) return;
+
+                const name = nameEl.value;
+                const quantity = parseFloat(qtyEl.value) || 0;
+                const unit = unitEl.value;
+                const category = catEl.value;
+
+                if (!name) return;
+
+                this.state.stockItems.push({ name, quantity, unit, category, minStock: 0 });
+                this.saveData();
+                document.querySelector('.fixed').remove();
+                this.updateUI();
+                this.addNotification('Stok Eklendi', 'Yeni ürün stoğa eklendi.');
+            },
+
+            updateStock(name, change) {
+                const item = this.state.stockItems.find(i => i.name === name);
+                if (item) {
+                    item.quantity = Math.max(0, item.quantity + change);
+                    this.saveData();
+                    this.updateUI();
+                }
+            },
+
+            openNewTaskModal() {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up">
+                        <h2 class="text-2xl font-black mb-6">Yeni Görev</h2>
+                        <div class="space-y-4">
+                            <div class="relative">
+                                <input type="text" id="task-title" list="task-actions" placeholder="Görev Adı" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold focus:outline-none">
+                                <datalist id="task-actions">
+                                    ${READY_ACTIONS.map(a => `<option value="${a}">`).join('')}
+                                </datalist>
+                            </div>
+                            <input type="text" id="task-hives" placeholder="Kovanlar (örn: 1-5, 10)" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold focus:outline-none">
+                            <input type="date" id="task-date" value="${new Date().toISOString().split('T')[0]}" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold focus:outline-none">
+                            <button onclick="App.saveNewTask()" class="w-full py-4 bg-amber-600 text-white font-black rounded-2xl active-scale">KAYDET</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            saveNewTask() {
+                const titleEl = document.getElementById('task-title');
+                const hivesEl = document.getElementById('task-hives');
+                const dateEl = document.getElementById('task-date');
+                
+                if (!titleEl || !hivesEl) return;
+                const title = titleEl.value;
+                const hives = hivesEl.value;
+                const date = dateEl ? dateEl.value : '';
+
+                if (!title || !hives) return;
+
+                this.state.tasks.unshift({ id: Date.now().toString(), title, hives, date, status: 'Aktif' });
+                this.saveData();
+                document.getElementById('modal-container').innerHTML = '';
+                this.updateUI();
+                this.addNotification('Görev Eklendi', 'Yeni görev başarıyla oluşturuldu.');
+            },
+
+            deleteTask(id) {
+                this.state.tasks = this.state.tasks.filter(t => t.id.toString() !== id.toString());
+                this.saveData();
+                this.updateUI();
+                this.addNotification('Görev Silindi', 'Görev başarıyla silindi.');
+            },
+
+            editTask(id) {
+                const task = this.state.tasks.find(t => t.id.toString() === id.toString());
+                if (!task) return;
+                
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 space-y-6 slide-up">
+                        <h2 class="text-2xl font-black italic tracking-tighter">GÖREVİ DÜZENLE</h2>
+                        <div class="space-y-4">
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Görev Adı</label>
+                                <input type="text" id="edit-task-title" list="task-search-list" value="${task.title}" class="w-full p-4 bg-gray-50 border-none rounded-2xl font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Kovanlar</label>
+                                <input type="text" id="edit-task-hives" value="${task.hives || ''}" class="w-full p-4 bg-gray-50 border-none rounded-2xl font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Bitiş Tarihi</label>
+                                <input type="date" id="edit-task-date" value="${task.date}" class="w-full p-4 bg-gray-50 border-none rounded-2xl font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                            </div>
+                        </div>
+                        <div class="flex gap-3 pt-4">
+                            <button onclick="this.closest('.fixed').remove()" class="flex-1 py-4 font-black text-xs text-gray-400 uppercase tracking-widest bg-gray-100 rounded-2xl active-scale">İPTAL</button>
+                            <button onclick="App.saveEditedTask('${id}')" class="flex-1 py-4 font-black text-xs text-white uppercase tracking-widest bg-amber-600 rounded-2xl shadow-lg shadow-amber-600/20 active-scale">GÜNCELLE</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+            },
+
+            saveEditedTask(id) {
+                const title = document.getElementById('edit-task-title').value;
+                const hives = document.getElementById('edit-task-hives').value;
+                const date = document.getElementById('edit-task-date').value;
+
+                if (!title || !hives) {
+                    this.addNotification('Hata', 'Lütfen tüm alanları doldurun.');
+                    return;
+                }
+
+                const task = this.state.tasks.find(t => t.id.toString() === id.toString());
+                if (task) {
+                    task.title = title;
+                    task.hives = hives;
+                    task.date = date;
+                    this.saveData();
+                    document.getElementById('modal-container').innerHTML = '';
+                    this.updateUI();
+                    this.addNotification('Başarılı', 'Görev güncellendi.');
+                }
+            },
+
+            completeTask(id) {
+                const task = this.state.tasks.find(t => t.id.toString() === id.toString());
+                if (task) {
+                    task.status = 'Tamam';
+                    this.saveData();
+                    this.updateUI();
+                    this.addNotification('Görev Tamamlandı', 'Görev tamamlananlar listesine taşındı.');
+                }
+            },
+
+            setTaskTab(tab) {
+                this.state.taskTab = tab;
+                this.updateUI();
+            },
+
+            updateSetting(key, val) {
+                this.state.settings[key] = val;
+                if (key === 'hiveCount') {
+                    const count = parseInt(val);
+                    if (count > this.state.hives.length) {
+                        for (let i = this.state.hives.length + 1; i <= count; i++) {
+                            this.state.hives.push({ id: i, labels: [], pendingTasks: [], history: [], notes: '', status: 'blue' });
+                        }
+                    } else {
+                        this.state.hives = this.state.hives.slice(0, count);
+                    }
+                }
+                this.saveData();
+
+                if (key === 'firstName' || key === 'lastName') {
+                    const previewText = document.getElementById('settings-greeting-text');
+                    if (previewText) {
+                        const fullName = `${this.state.settings.firstName || ''} ${this.state.settings.lastName || ''}`.trim();
+                        previewText.innerText = fullName ? `Merhaba ${fullName}` : 'Merhaba Arıcı!';
+                    }
+                } else {
+                    this.updateUI();
+                }
+            },
+
+            showNotification(title, message) {
+                this.addNotification(title, message);
+            },
+
+            addNotification(title, message) {
+                const container = document.getElementById('notification-container');
+                if (!container) return;
+                const el = document.createElement('div');
+                el.className = 'bg-white p-4 rounded-2xl shadow-xl border-l-4 border-amber-500 slide-up pointer-events-auto mx-auto';
+                el.innerHTML = `<p class="font-black text-xs text-amber-600 uppercase">${title}</p><p class="text-sm font-bold text-gray-700">${message}</p>`;
+                container.appendChild(el);
+                setTimeout(() => el.remove(), 3000);
+            },
+
+            initCharts() {
+                setTimeout(() => {
+                    const labelCtx = document.getElementById('labelChart');
+                    if (labelCtx) {
+                        const labelCounts = {};
+                        HIVE_LABELS.forEach(l => labelCounts[l] = 0);
+                        this.state.hives.forEach(h => {
+                            (h.labels || []).forEach(l => {
+                                if (labelCounts[l] !== undefined) labelCounts[l]++;
+                            });
+                        });
+                        new Chart(labelCtx, {
+                            type: 'doughnut',
+                            data: {
+                                labels: HIVE_LABELS,
+                                datasets: [{
+                                    data: HIVE_LABELS.map(l => labelCounts[l]),
+                                    backgroundColor: ['#ef4444', '#10b981', '#f59e0b', '#a855f7', '#3b82f6'],
+                                    borderWidth: 0
+                                }]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { weight: 'bold', size: 10 } } } } }
+                        });
+                    }
+
+                    const statusCtx = document.getElementById('statusChart');
+                    if (statusCtx) {
+                        const counts = {
+                            blue: this.state.hives.filter(h => h.status === 'blue').length,
+                            yellow: this.state.hives.filter(h => h.status === 'yellow').length,
+                            green: this.state.hives.filter(h => h.status === 'green').length
+                        };
+                        new Chart(statusCtx, {
+                            type: 'doughnut',
+                            data: {
+                                labels: ['Görev Yok', 'Bekleyen', 'Tamam'],
+                                datasets: [{ data: [counts.blue, counts.yellow, counts.green], backgroundColor: ['#3b82f6', '#fbbf24', '#10b981'], borderWidth: 0 }]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+                        });
+                    }
+
+                    const planCtx = document.getElementById('planChart');
+                    if (planCtx) {
+                        new Chart(planCtx, {
+                            type: 'bar',
+                            data: {
+                                labels: this.state.monthlyPlans.map(p => p.month),
+                                datasets: [{
+                                    label: 'İlerleme %',
+                                    data: this.state.monthlyPlans.map(p => {
+                                        if (p.items.length === 0) return 0;
+                                        return (p.items.filter(i => i.completed).length / p.items.length) * 100;
+                                    }),
+                                    backgroundColor: '#f59e0b',
+                                    borderRadius: 10
+                                }]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+                        });
+                    }
+
+                    const ieCtx = document.getElementById('incomeExpenseChart');
+                    if (ieCtx) {
+                        const totalExpenses = this.state.expenses.reduce((sum, e) => sum + (e.total || e.amount || 0), 0);
+                        new Chart(ieCtx, {
+                            type: 'bar',
+                            data: {
+                                labels: ['Gelir', 'Gider'],
+                                datasets: [{
+                                    data: [this.state.income || 0, totalExpenses],
+                                    backgroundColor: ['#10b981', '#ef4444'],
+                                    borderRadius: 12
+                                }]
+                            },
+                            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                        });
+                    }
+                }, 100);
+            },
+
+            showMonthPlanPopup(idx) {
+                const plan = this.state.monthlyPlans[idx];
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="absolute inset-0 modal-overlay" onclick="this.parentElement.remove()"></div>
+                    <div class="relative w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl p-8 slide-up">
+                        <h2 class="text-2xl font-black mb-2">${plan.month} Planı</h2>
+                        <p class="text-amber-600 font-bold text-xs uppercase mb-6">${plan.theme}</p>
+                        <div class="space-y-3 mb-8">
+                            ${plan.items.map((item, i) => `
+                                <div onclick="App.togglePlanItem(${idx}, ${i})" class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl active-scale cursor-pointer">
+                                    <div class="w-5 h-5 rounded-md border-2 ${item.completed ? 'bg-amber-500 border-amber-500' : 'border-gray-200'} flex items-center justify-center">
+                                        ${item.completed ? '<i data-lucide="check" class="text-white" size="14"></i>' : ''}
+                                    </div>
+                                    <span class="text-sm font-bold ${item.completed ? 'text-gray-400 line-through' : 'text-gray-700'}">${item.text}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <button onclick="this.closest('.fixed').remove()" class="w-full py-4 bg-gray-900 text-white font-black rounded-2xl active-scale">KAPAT</button>
+                    </div>
+                `;
+                document.getElementById('modal-container').appendChild(modal);
+                lucide.createIcons();
+            },
+
+            togglePlanItem(mIdx, iIdx) {
+                const item = this.state.monthlyPlans[mIdx].items[iIdx];
+                item.completed = !item.completed;
+                this.saveData();
+                document.querySelector('.fixed').remove();
+                this.showMonthPlanPopup(mIdx);
+                this.updateUI();
+            },
+
+            resetData() {
+                if (confirm('Tüm veriler silinecek. Emin misiniz?')) {
+                    localStorage.removeItem('beekeeping_app_data');
+                    location.reload();
+                }
+            }
+        };
+
+        // --- Initialize ---
+        window.addEventListener('DOMContentLoaded', () => App.init());
+    </script>
+</body>
+</html>
